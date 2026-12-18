@@ -25,22 +25,18 @@ class InteractionService:
             raise NotFoundException("Tin đăng không tồn tại hoặc chưa công khai")
 
         is_fav = self.repo.toggle_favorite(user_id, listing_id)
-        msg = "Đã lưu tin vào danh sách yêu thích" if is_fav else "Đã xóa tin khỏi danh sách yêu thích"
-        return FavoriteToggleResponse(
-            listing_id=listing_id,
-            is_favorited=is_fav,
-            message=msg
+        msg = (
+            "Đã lưu tin vào danh sách yêu thích"
+            if is_fav
+            else "Đã xóa tin khỏi danh sách yêu thích"
         )
+        return FavoriteToggleResponse(listing_id=listing_id, is_favorited=is_fav, message=msg)
 
     def get_user_favorites(
-        self,
-        user_id: int,
-        pagination: PaginationParams
+        self, user_id: int, pagination: PaginationParams
     ) -> PaginatedResponse[ListingCardResponse]:
         items, total = self.repo.get_user_favorites(
-            user_id=user_id,
-            offset=pagination.offset,
-            limit=pagination.size
+            user_id=user_id, offset=pagination.offset, limit=pagination.size
         )
         total_pages = (total + pagination.size - 1) // pagination.size if total > 0 else 0
         return PaginatedResponse[ListingCardResponse](
@@ -48,14 +44,10 @@ class InteractionService:
             total=total,
             page=pagination.page,
             size=pagination.size,
-            total_pages=total_pages
+            total_pages=total_pages,
         )
 
-    def send_inquiry(
-        self,
-        seeker_id: Optional[int],
-        req: InquiryCreate
-    ) -> InquiryResponse:
+    def send_inquiry(self, seeker_id: Optional[int], req: InquiryCreate) -> InquiryResponse:
         listing = self.listing_repo.get_by_id(req.listing_id)
         if not listing or listing.status != ListingStatus.APPROVED.value:
             raise NotFoundException("Tin đăng không tồn tại hoặc đã hết hạn")
@@ -64,7 +56,7 @@ class InteractionService:
             raise AppException(
                 "Bạn không thể gửi yêu cầu tư vấn cho chính bất động sản của mình",
                 code="SELF_INQUIRY_NOT_ALLOWED",
-                status_code=400
+                status_code=400,
             )
 
         inquiry = Inquiry(
@@ -73,7 +65,7 @@ class InteractionService:
             sender_name=req.sender_name.strip(),
             sender_phone=req.sender_phone.strip(),
             sender_email=req.sender_email.strip() if req.sender_email else None,
-            message=req.message.strip()
+            message=req.message.strip(),
         )
         created = self.repo.create_inquiry(inquiry)
         return InquiryResponse(
@@ -86,20 +78,14 @@ class InteractionService:
             sender_email=created.sender_email,
             message=created.message,
             status=created.status,
-            created_at=created.created_at
+            created_at=created.created_at,
         )
 
     def get_received_inquiries(
-        self,
-        seller_id: int,
-        status: Optional[str],
-        pagination: PaginationParams
+        self, seller_id: int, status: Optional[str], pagination: PaginationParams
     ) -> PaginatedResponse[InquiryResponse]:
         items, total = self.repo.get_inquiries_for_seller(
-            seller_id=seller_id,
-            status=status,
-            offset=pagination.offset,
-            limit=pagination.size
+            seller_id=seller_id, status=status, offset=pagination.offset, limit=pagination.size
         )
         total_pages = (total + pagination.size - 1) // pagination.size if total > 0 else 0
         return PaginatedResponse[InquiryResponse](
@@ -114,21 +100,18 @@ class InteractionService:
                     sender_email=inq.sender_email,
                     message=inq.message,
                     status=inq.status,
-                    created_at=inq.created_at
+                    created_at=inq.created_at,
                 )
                 for inq in items
             ],
             total=total,
             page=pagination.page,
             size=pagination.size,
-            total_pages=total_pages
+            total_pages=total_pages,
         )
 
     def update_inquiry_status(
-        self,
-        inquiry_id: int,
-        seller_id: int,
-        new_status: str
+        self, inquiry_id: int, seller_id: int, new_status: str
     ) -> InquiryResponse:
         inquiry = self.repo.get_inquiry_by_id(inquiry_id)
         if not inquiry:
@@ -148,5 +131,5 @@ class InteractionService:
             sender_email=updated.sender_email,
             message=updated.message,
             status=updated.status,
-            created_at=updated.created_at
+            created_at=updated.created_at,
         )

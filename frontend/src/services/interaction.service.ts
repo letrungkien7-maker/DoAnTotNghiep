@@ -1,5 +1,5 @@
 import { apiClient } from './api';
-import { ApiResponse, Inquiry, InquiryCreatePayload, ListingCard } from '@/types';
+import { ApiResponse, Inquiry, InquiryCreatePayload, ListingCard, PaginatedData } from '@/types';
 
 export interface FavoriteToggleResult {
   listing_id: number;
@@ -14,8 +14,13 @@ export const interactionService = {
   },
 
   async getFavorites(): Promise<ListingCard[]> {
-    const res = await apiClient.get<ApiResponse<ListingCard[]>>('/favorites');
-    return res.data.data;
+    const res = await apiClient.get<ApiResponse<PaginatedData<ListingCard> | ListingCard[]>>('/favorites');
+    const data = res.data.data;
+    if (Array.isArray(data)) return data;
+    if (data && Array.isArray((data as PaginatedData<ListingCard>).items)) {
+      return (data as PaginatedData<ListingCard>).items;
+    }
+    return [];
   },
 
   async sendInquiry(payload: InquiryCreatePayload): Promise<Inquiry> {
@@ -24,8 +29,13 @@ export const interactionService = {
   },
 
   async getReceivedInquiries(): Promise<Inquiry[]> {
-    const res = await apiClient.get<ApiResponse<Inquiry[]>>('/inquiries/received');
-    return res.data.data;
+    const res = await apiClient.get<ApiResponse<PaginatedData<Inquiry> | Inquiry[]>>('/inquiries/received');
+    const data = res.data.data;
+    if (Array.isArray(data)) return data;
+    if (data && Array.isArray((data as PaginatedData<Inquiry>).items)) {
+      return (data as PaginatedData<Inquiry>).items;
+    }
+    return [];
   },
 
   async updateInquiryStatus(id: number, status: 'CONTACTED' | 'CLOSED'): Promise<Inquiry> {

@@ -1,10 +1,9 @@
 from datetime import datetime, timezone
-import pytest
+
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.core.security import create_access_token
-from app.models.chat import ChatMessage, ChatSender, ChatSession
 from app.models.listing import Listing, ListingFeature, ListingStatus, TransactionType
 from app.models.user import User
 from app.schemas.chat import ExtractedCriteria, SendMessageRequest
@@ -12,10 +11,10 @@ from app.services.chatbot_llm import ChatbotLLM
 from app.services.chatbot_service import ChatbotService
 from app.services.vietnamese_nlp import VietnameseEntityExtractor
 
-
 # ---------------------------------------------------------
 # 1. NLP Entity Extraction & Intent Tests
 # ---------------------------------------------------------
+
 
 def test_nlp_intent_detection():
     # Out of scope
@@ -33,7 +32,9 @@ def test_nlp_intent_detection():
     assert intent_hi.intent_type == "GENERAL_INQUIRY"
 
     # Search listings
-    intent_search = VietnameseEntityExtractor.detect_intent("Tìm mua chung cư 2 phòng ngủ tại Cầu Giấy")
+    intent_search = VietnameseEntityExtractor.detect_intent(
+        "Tìm mua chung cư 2 phòng ngủ tại Cầu Giấy"
+    )
     assert intent_search.intent_type == "SEARCH_LISTINGS"
 
 
@@ -89,6 +90,7 @@ def test_nlp_underspecified_detection():
 # 2. LLM Groundedness & Anti-Hallucination Tests
 # ---------------------------------------------------------
 
+
 def test_llm_clarification_prompt():
     llm = ChatbotLLM()
     crit = ExtractedCriteria(transaction_type="SALE")
@@ -112,13 +114,18 @@ def test_llm_zero_result_reply():
         budget_max=1_000_000_000,
     )
     reply = llm.generate_grounded_reply("tìm nhà 1 tỷ Cầu Giấy", crit, listings=[])
-    assert "chưa có bất động sản nào" in reply.lower() or "chưa tìm thấy" in reply.lower() or "không tìm thấy" in reply.lower()
+    assert (
+        "chưa có bất động sản nào" in reply.lower()
+        or "chưa tìm thấy" in reply.lower()
+        or "không tìm thấy" in reply.lower()
+    )
     assert "Cầu Giấy" in reply
 
 
 # ---------------------------------------------------------
 # 3. ChatbotService Multi-Turn Memory & Tool Calling Tests
 # ---------------------------------------------------------
+
 
 def test_chatbot_service_multi_turn_accumulation(db_session: Session):
     service = ChatbotService(db_session)
@@ -153,6 +160,7 @@ def test_chatbot_service_multi_turn_accumulation(db_session: Session):
 
 def test_chatbot_grounded_in_db_listings(db_session: Session, test_user: User):
     from datetime import timedelta
+
     now = datetime.now(timezone.utc)
     # Seed approved listing in DB
     listing = Listing(
@@ -195,6 +203,7 @@ def test_chatbot_grounded_in_db_listings(db_session: Session, test_user: User):
 # ---------------------------------------------------------
 # 4. API Endpoints Integration Tests
 # ---------------------------------------------------------
+
 
 def test_api_chatbot_message_anonymous(client: TestClient):
     payload = {"message": "Xin chào bot, tôi muốn tìm hiểu"}
@@ -256,5 +265,7 @@ def test_api_chatbot_user_sessions_history_and_delete(
     assert res_delete.json()["success"] is True
 
     # Check session is removed
-    res_history_after = client.get(f"/api/v1/chatbot/sessions/{session_id}/messages", headers=headers)
+    res_history_after = client.get(
+        f"/api/v1/chatbot/sessions/{session_id}/messages", headers=headers
+    )
     assert len(res_history_after.json()["data"]) == 0

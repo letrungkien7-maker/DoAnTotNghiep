@@ -16,7 +16,9 @@ class RecommendationWeights:
 
     def normalize(self) -> "RecommendationWeights":
         """Ensure all weights sum to 1.0"""
-        total = self.price + self.location + self.category + self.area + self.bedrooms + self.features
+        total = (
+            self.price + self.location + self.category + self.area + self.bedrooms + self.features
+        )
         if total <= 0:
             return RecommendationWeights()
         return RecommendationWeights(
@@ -331,7 +333,9 @@ class RecommendationEngine:
             reasons.append(f"Khớp chính xác loại hình: {category_name or 'BĐS mong muốn'}")
 
         # Area reason
-        if breakdown.area_score >= 0.9 and (criteria.area_min or criteria.area_max or criteria.target_area):
+        if breakdown.area_score >= 0.9 and (
+            criteria.area_min or criteria.area_max or criteria.target_area
+        ):
             reasons.append(f"Diện tích tối ưu ({listing.area} m²)")
 
         # Bedroom reason
@@ -346,7 +350,9 @@ class RecommendationEngine:
                 reasons.append(f"Trùng khớp tiện ích: {', '.join(matched_features[:3])}")
 
         if not reasons:
-            reasons.append(f"Bất động sản phù hợp {breakdown.match_percentage}% theo tiêu chí tổng thể")
+            reasons.append(
+                f"Bất động sản phù hợp {breakdown.match_percentage}% theo tiêu chí tổng thể"
+            )
 
         return reasons
 
@@ -364,7 +370,11 @@ class RecommendationEngine:
             return 0.0
 
         # Location factor
-        loc_sim = 1.0 if a.province == b.province and a.district == b.district else (0.5 if a.province == b.province else 0.0)
+        loc_sim = (
+            1.0
+            if a.province == b.province and a.district == b.district
+            else (0.5 if a.province == b.province else 0.0)
+        )
 
         # Price log ratio
         p1 = max(1.0, float(a.price))
@@ -386,8 +396,12 @@ class RecommendationEngine:
         cat_sim = 1.0 if a.category_id == b.category_id else 0.0
 
         # Feature overlap
-        f1 = {getattr(f, "feature_name", str(f)).lower() for f in (getattr(a, "features", []) or [])}
-        f2 = {getattr(f, "feature_name", str(f)).lower() for f in (getattr(b, "features", []) or [])}
+        f1 = {
+            getattr(f, "feature_name", str(f)).lower() for f in (getattr(a, "features", []) or [])
+        }
+        f2 = {
+            getattr(f, "feature_name", str(f)).lower() for f in (getattr(b, "features", []) or [])
+        }
         feat_sim = len(f1.intersection(f2)) / len(f1.union(f2)) if f1 and f2 else 0.5
 
         # Weighted combination
@@ -399,4 +413,4 @@ class RecommendationEngine:
             + 0.05 * bed_sim
             + 0.10 * feat_sim
         )
-        return round(sim, 4)
+        return float(round(sim, 4))

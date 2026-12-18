@@ -1,5 +1,6 @@
 from datetime import datetime
-from typing import Any, Dict, List, Literal, Optional
+from typing import List, Literal, Optional
+
 from pydantic import BaseModel, Field
 
 from app.schemas.recommendation import RecommendedListingItem
@@ -30,8 +31,12 @@ class ExtractedCriteria(BaseModel):
 
 
 class SendMessageRequest(BaseModel):
-    session_id: Optional[str] = Field(None, description="UUID phiên hội thoại. Nếu None hệ thống tự tạo mới.")
-    message: str = Field(..., min_length=1, max_length=2000, description="Nội dung tin nhắn người dùng gửi")
+    session_id: Optional[str] = Field(
+        None, description="UUID phiên hội thoại. Nếu None hệ thống tự tạo mới."
+    )
+    message: str = Field(
+        ..., min_length=1, max_length=2000, description="Nội dung tin nhắn người dùng gửi"
+    )
 
 
 class ChatMessageResponse(BaseModel):

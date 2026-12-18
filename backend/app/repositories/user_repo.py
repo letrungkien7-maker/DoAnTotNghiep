@@ -21,7 +21,7 @@ class UserRepository(BaseRepository[User]):
         limit: int = 10,
         role: Optional[str] = None,
         is_active: Optional[bool] = None,
-        search: Optional[str] = None
+        search: Optional[str] = None,
     ) -> Tuple[List[User], int]:
         stmt = select(User)
         count_stmt = select(func.count(User.id))
@@ -37,16 +37,18 @@ class UserRepository(BaseRepository[User]):
         if search:
             search_pattern = f"%{search.strip()}%"
             filter_cond = (
-                User.full_name.ilike(search_pattern) |
-                User.email.ilike(search_pattern) |
-                User.phone_number.ilike(search_pattern)
+                User.full_name.ilike(search_pattern)
+                | User.email.ilike(search_pattern)
+                | User.phone_number.ilike(search_pattern)
             )
             stmt = stmt.where(filter_cond)
             count_stmt = count_stmt.where(filter_cond)
 
         total = self.db.execute(count_stmt).scalar() or 0
-        users = self.db.execute(
-            stmt.order_by(User.created_at.desc()).offset(offset).limit(limit)
-        ).scalars().all()
+        users = (
+            self.db.execute(stmt.order_by(User.created_at.desc()).offset(offset).limit(limit))
+            .scalars()
+            .all()
+        )
 
         return list(users), total

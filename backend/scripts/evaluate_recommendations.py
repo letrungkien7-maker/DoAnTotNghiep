@@ -6,7 +6,7 @@ Calculates Precision@K, Recall@K, and NDCG@K on an annotated benchmark dataset.
 
 import math
 from dataclasses import dataclass, field
-from typing import Dict, List, Set, Tuple
+from typing import Dict, List
 
 from app.schemas.recommendation import RecommendationCriteria
 from app.services.recommendation_engine import RecommendationEngine
@@ -30,32 +30,269 @@ class BenchmarkListing:
 # 1. Benchmark Candidate Catalog (20 Diverse Listings)
 CATALOG: List[BenchmarkListing] = [
     # Căn hộ Nam Từ Liêm / Cầu Giấy (Hà Nội)
-    BenchmarkListing(1, "Căn hộ 2PN Vinhomes Smart City Tây Mỗ", 1, "Căn hộ chung cư", "SALE", 3_200_000_000, 65.0, 2, "Hà Nội", "Nam Từ Liêm", ["Nội thất đầy đủ", "Sổ đỏ chính chủ", "Bể bơi"]),
-    BenchmarkListing(2, "Căn hộ 2PN Masteri West Heights view hồ", 1, "Căn hộ chung cư", "SALE", 3_450_000_000, 68.0, 2, "Hà Nội", "Nam Từ Liêm", ["Nội thất đầy đủ", "Bể bơi"]),
-    BenchmarkListing(3, "Căn hộ 2PN Imperia Smart City giá tốt", 1, "Căn hộ chung cư", "SALE", 3_250_000_000, 64.0, 2, "Hà Nội", "Nam Từ Liêm", ["Sổ đỏ chính chủ"]),
-    BenchmarkListing(4, "Căn hộ 3PN The Matrix One Mễ Trì", 1, "Căn hộ chung cư", "SALE", 5_800_000_000, 112.0, 3, "Hà Nội", "Nam Từ Liêm", ["Nội thất cao cấp", "Gara ô tô"]),
-    BenchmarkListing(5, "Căn hộ 2PN D'Capitale Trần Duy Hưng", 1, "Căn hộ chung cư", "SALE", 4_300_000_000, 72.0, 2, "Hà Nội", "Cầu Giấy", ["Nội thất đầy đủ", "Sổ đỏ chính chủ"]),
-    BenchmarkListing(6, "Căn hộ 1PN Vinhomes Smart City Studio", 1, "Căn hộ chung cư", "SALE", 1_850_000_000, 36.0, 1, "Hà Nội", "Nam Từ Liêm", ["Nội thất cơ bản"]),
-
+    BenchmarkListing(
+        1,
+        "Căn hộ 2PN Vinhomes Smart City Tây Mỗ",
+        1,
+        "Căn hộ chung cư",
+        "SALE",
+        3_200_000_000,
+        65.0,
+        2,
+        "Hà Nội",
+        "Nam Từ Liêm",
+        ["Nội thất đầy đủ", "Sổ đỏ chính chủ", "Bể bơi"],
+    ),
+    BenchmarkListing(
+        2,
+        "Căn hộ 2PN Masteri West Heights view hồ",
+        1,
+        "Căn hộ chung cư",
+        "SALE",
+        3_450_000_000,
+        68.0,
+        2,
+        "Hà Nội",
+        "Nam Từ Liêm",
+        ["Nội thất đầy đủ", "Bể bơi"],
+    ),
+    BenchmarkListing(
+        3,
+        "Căn hộ 2PN Imperia Smart City giá tốt",
+        1,
+        "Căn hộ chung cư",
+        "SALE",
+        3_250_000_000,
+        64.0,
+        2,
+        "Hà Nội",
+        "Nam Từ Liêm",
+        ["Sổ đỏ chính chủ"],
+    ),
+    BenchmarkListing(
+        4,
+        "Căn hộ 3PN The Matrix One Mễ Trì",
+        1,
+        "Căn hộ chung cư",
+        "SALE",
+        5_800_000_000,
+        112.0,
+        3,
+        "Hà Nội",
+        "Nam Từ Liêm",
+        ["Nội thất cao cấp", "Gara ô tô"],
+    ),
+    BenchmarkListing(
+        5,
+        "Căn hộ 2PN D'Capitale Trần Duy Hưng",
+        1,
+        "Căn hộ chung cư",
+        "SALE",
+        4_300_000_000,
+        72.0,
+        2,
+        "Hà Nội",
+        "Cầu Giấy",
+        ["Nội thất đầy đủ", "Sổ đỏ chính chủ"],
+    ),
+    BenchmarkListing(
+        6,
+        "Căn hộ 1PN Vinhomes Smart City Studio",
+        1,
+        "Căn hộ chung cư",
+        "SALE",
+        1_850_000_000,
+        36.0,
+        1,
+        "Hà Nội",
+        "Nam Từ Liêm",
+        ["Nội thất cơ bản"],
+    ),
     # Nhà phố / Liền kề Hà Đông & Thanh Xuân (Hà Nội)
-    BenchmarkListing(7, "Nhà liền kề Geleximco Lê Trọng Tấn 100m2", 2, "Nhà riêng - Nhà phố", "SALE", 8_500_000_000, 100.0, 4, "Hà Nội", "Hà Đông", ["Gara ô tô", "Sổ đỏ chính chủ", "Mặt tiền 5m"]),
-    BenchmarkListing(8, "Nhà phân lô KĐT Văn Phú Hà Đông 90m2", 2, "Nhà riêng - Nhà phố", "SALE", 9_200_000_000, 90.0, 4, "Hà Nội", "Hà Đông", ["Gara ô tô", "Sổ đỏ chính chủ"]),
-    BenchmarkListing(9, "Nhà mặt phố Quang Trung Hà Đông kinh doanh", 2, "Nhà riêng - Nhà phố", "SALE", 12_500_000_000, 85.0, 5, "Hà Nội", "Hà Đông", ["Mặt tiền lớn", "Kinh doanh"]),
-    BenchmarkListing(10, "Nhà riêng ngõ ô tô Nguyễn Trãi Thanh Xuân", 2, "Nhà riêng - Nhà phố", "SALE", 7_900_000_000, 65.0, 4, "Hà Nội", "Thanh Xuân", ["Sổ đỏ chính chủ"]),
-
+    BenchmarkListing(
+        7,
+        "Nhà liền kề Geleximco Lê Trọng Tấn 100m2",
+        2,
+        "Nhà riêng - Nhà phố",
+        "SALE",
+        8_500_000_000,
+        100.0,
+        4,
+        "Hà Nội",
+        "Hà Đông",
+        ["Gara ô tô", "Sổ đỏ chính chủ", "Mặt tiền 5m"],
+    ),
+    BenchmarkListing(
+        8,
+        "Nhà phân lô KĐT Văn Phú Hà Đông 90m2",
+        2,
+        "Nhà riêng - Nhà phố",
+        "SALE",
+        9_200_000_000,
+        90.0,
+        4,
+        "Hà Nội",
+        "Hà Đông",
+        ["Gara ô tô", "Sổ đỏ chính chủ"],
+    ),
+    BenchmarkListing(
+        9,
+        "Nhà mặt phố Quang Trung Hà Đông kinh doanh",
+        2,
+        "Nhà riêng - Nhà phố",
+        "SALE",
+        12_500_000_000,
+        85.0,
+        5,
+        "Hà Nội",
+        "Hà Đông",
+        ["Mặt tiền lớn", "Kinh doanh"],
+    ),
+    BenchmarkListing(
+        10,
+        "Nhà riêng ngõ ô tô Nguyễn Trãi Thanh Xuân",
+        2,
+        "Nhà riêng - Nhà phố",
+        "SALE",
+        7_900_000_000,
+        65.0,
+        4,
+        "Hà Nội",
+        "Thanh Xuân",
+        ["Sổ đỏ chính chủ"],
+    ),
     # BĐS Cho thuê (Hà Nội)
-    BenchmarkListing(11, "Cho thuê căn hộ 2PN FLC Cầu Giấy full đồ", 1, "Căn hộ chung cư", "RENT", 14_000_000, 70.0, 2, "Hà Nội", "Cầu Giấy", ["Nội thất đầy đủ", "Thang máy"]),
-    BenchmarkListing(12, "Cho thuê căn hộ 2PN Discovery Complex", 1, "Căn hộ chung cư", "RENT", 16_500_000, 85.0, 2, "Hà Nội", "Cầu Giấy", ["Nội thất cao cấp", "Bể bơi"]),
-    BenchmarkListing(13, "Cho thuê nhà nguyên căn ngõ Cầu Giấy", 2, "Nhà riêng - Nhà phố", "RENT", 22_000_000, 80.0, 4, "Hà Nội", "Cầu Giấy", ["Kinh doanh online"]),
-
+    BenchmarkListing(
+        11,
+        "Cho thuê căn hộ 2PN FLC Cầu Giấy full đồ",
+        1,
+        "Căn hộ chung cư",
+        "RENT",
+        14_000_000,
+        70.0,
+        2,
+        "Hà Nội",
+        "Cầu Giấy",
+        ["Nội thất đầy đủ", "Thang máy"],
+    ),
+    BenchmarkListing(
+        12,
+        "Cho thuê căn hộ 2PN Discovery Complex",
+        1,
+        "Căn hộ chung cư",
+        "RENT",
+        16_500_000,
+        85.0,
+        2,
+        "Hà Nội",
+        "Cầu Giấy",
+        ["Nội thất cao cấp", "Bể bơi"],
+    ),
+    BenchmarkListing(
+        13,
+        "Cho thuê nhà nguyên căn ngõ Cầu Giấy",
+        2,
+        "Nhà riêng - Nhà phố",
+        "RENT",
+        22_000_000,
+        80.0,
+        4,
+        "Hà Nội",
+        "Cầu Giấy",
+        ["Kinh doanh online"],
+    ),
     # Biệt thự nghỉ dưỡng & Đất nền (Đà Nẵng & TP.HCM)
-    BenchmarkListing(14, "Biệt thự biển Sơn Trà Ocean View Đà Nẵng", 3, "Biệt thự nghỉ dưỡng", "SALE", 18_500_000_000, 320.0, 4, "Đà Nẵng", "Sơn Trà", ["Hồ bơi riêng", "Sổ đỏ chính chủ", "View biển"]),
-    BenchmarkListing(15, "Biệt thự Furama Resort Đà Nẵng 3PN", 3, "Biệt thự nghỉ dưỡng", "SALE", 16_800_000_000, 280.0, 3, "Đà Nẵng", "Ngũ Hành Sơn", ["Hồ bơi riêng", "Nội thất cao cấp"]),
-    BenchmarkListing(16, "Đất nền ven sông Hòa Xuân Đà Nẵng 100m2", 4, "Đất nền dự án", "SALE", 3_600_000_000, 100.0, 0, "Đà Nẵng", "Cẩm Lệ", ["Sổ đỏ chính chủ"]),
-    BenchmarkListing(17, "Căn hộ 2PN Vinhomes Central Park Bình Thạnh", 1, "Căn hộ chung cư", "SALE", 5_600_000_000, 78.0, 2, "Hồ Chí Minh", "Bình Thạnh", ["View sông", "Nội thất đầy đủ"]),
-    BenchmarkListing(18, "Căn hộ 3PN Masteri Thảo Điền Quận 2", 1, "Căn hộ chung cư", "SALE", 7_200_000_000, 95.0, 3, "Hồ Chí Minh", "Thủ Đức", ["Nội thất cao cấp", "Bể bơi"]),
-    BenchmarkListing(19, "Nhà phố KĐT Sala Thủ Thiêm Quận 2", 2, "Nhà riêng - Nhà phố", "SALE", 35_000_000_000, 160.0, 4, "Hồ Chí Minh", "Thủ Đức", ["Hầm xe", "Thang máy"]),
-    BenchmarkListing(20, "Căn hộ Studio Masteri An Phú", 1, "Căn hộ chung cư", "RENT", 12_000_000, 45.0, 1, "Hồ Chí Minh", "Thủ Đức", ["Nội thất đầy đủ"]),
+    BenchmarkListing(
+        14,
+        "Biệt thự biển Sơn Trà Ocean View Đà Nẵng",
+        3,
+        "Biệt thự nghỉ dưỡng",
+        "SALE",
+        18_500_000_000,
+        320.0,
+        4,
+        "Đà Nẵng",
+        "Sơn Trà",
+        ["Hồ bơi riêng", "Sổ đỏ chính chủ", "View biển"],
+    ),
+    BenchmarkListing(
+        15,
+        "Biệt thự Furama Resort Đà Nẵng 3PN",
+        3,
+        "Biệt thự nghỉ dưỡng",
+        "SALE",
+        16_800_000_000,
+        280.0,
+        3,
+        "Đà Nẵng",
+        "Ngũ Hành Sơn",
+        ["Hồ bơi riêng", "Nội thất cao cấp"],
+    ),
+    BenchmarkListing(
+        16,
+        "Đất nền ven sông Hòa Xuân Đà Nẵng 100m2",
+        4,
+        "Đất nền dự án",
+        "SALE",
+        3_600_000_000,
+        100.0,
+        0,
+        "Đà Nẵng",
+        "Cẩm Lệ",
+        ["Sổ đỏ chính chủ"],
+    ),
+    BenchmarkListing(
+        17,
+        "Căn hộ 2PN Vinhomes Central Park Bình Thạnh",
+        1,
+        "Căn hộ chung cư",
+        "SALE",
+        5_600_000_000,
+        78.0,
+        2,
+        "Hồ Chí Minh",
+        "Bình Thạnh",
+        ["View sông", "Nội thất đầy đủ"],
+    ),
+    BenchmarkListing(
+        18,
+        "Căn hộ 3PN Masteri Thảo Điền Quận 2",
+        1,
+        "Căn hộ chung cư",
+        "SALE",
+        7_200_000_000,
+        95.0,
+        3,
+        "Hồ Chí Minh",
+        "Thủ Đức",
+        ["Nội thất cao cấp", "Bể bơi"],
+    ),
+    BenchmarkListing(
+        19,
+        "Nhà phố KĐT Sala Thủ Thiêm Quận 2",
+        2,
+        "Nhà riêng - Nhà phố",
+        "SALE",
+        35_000_000_000,
+        160.0,
+        4,
+        "Hồ Chí Minh",
+        "Thủ Đức",
+        ["Hầm xe", "Thang máy"],
+    ),
+    BenchmarkListing(
+        20,
+        "Căn hộ Studio Masteri An Phú",
+        1,
+        "Căn hộ chung cư",
+        "RENT",
+        12_000_000,
+        45.0,
+        1,
+        "Hồ Chí Minh",
+        "Thủ Đức",
+        ["Nội thất đầy đủ"],
+    ),
 ]
 
 
@@ -141,53 +378,59 @@ BENCHMARK_SCENARIOS = [
 ]
 
 
-def run_hard_filter_search(catalog: List[BenchmarkListing], crit: RecommendationCriteria) -> List[BenchmarkListing]:
+def run_hard_filter_search(
+    catalog: List[BenchmarkListing], crit: RecommendationCriteria
+) -> List[BenchmarkListing]:
     """Simulates traditional exact-match Boolean SQL filtering."""
     results = []
-    for l in catalog:
-        if crit.transaction_type and l.transaction_type != crit.transaction_type:
+    for item in catalog:
+        if crit.transaction_type and item.transaction_type != crit.transaction_type:
             continue
-        if crit.category_id and l.category_id != crit.category_id:
+        if crit.category_id and item.category_id != crit.category_id:
             continue
-        if crit.province and l.province != crit.province:
+        if crit.province and item.province != crit.province:
             continue
-        if crit.district and l.district != crit.district:
+        if crit.district and item.district != crit.district:
             continue
-        if crit.budget_min and l.price < crit.budget_min:
+        if crit.budget_min and item.price < crit.budget_min:
             continue
-        if crit.budget_max and l.price > crit.budget_max:
+        if crit.budget_max and item.price > crit.budget_max:
             continue
-        if crit.bedrooms and l.bedrooms != crit.bedrooms:
+        if crit.bedrooms and item.bedrooms != crit.bedrooms:
             continue
         # Hard check features if present
         if crit.features:
-            norm_l = {f.lower() for f in l.features}
+            norm_l = {f.lower() for f in item.features}
             if not all(f.lower() in norm_l for f in crit.features):
                 continue
-        results.append(l)
+        results.append(item)
     return results[: crit.top_k]
 
 
-def run_recommendation_scoring(catalog: List[BenchmarkListing], crit: RecommendationCriteria) -> List[BenchmarkListing]:
+def run_recommendation_scoring(
+    catalog: List[BenchmarkListing], crit: RecommendationCriteria
+) -> List[BenchmarkListing]:
     """Runs the proposed Multi-Criteria Recommendation Engine."""
     scored = []
-    for l in catalog:
+    for item in catalog:
         # Hard constraint: transaction type must match
-        if crit.transaction_type and l.transaction_type != crit.transaction_type:
+        if crit.transaction_type and item.transaction_type != crit.transaction_type:
             continue
         # Hard constraint: province if specified must match
-        if crit.province and l.province != crit.province:
+        if crit.province and item.province != crit.province:
             continue
 
-        breakdown, _ = RecommendationEngine.score_listing(l, crit)
-        scored.append((breakdown.total_score, l))
+        breakdown, _ = RecommendationEngine.score_listing(item, crit)
+        scored.append((breakdown.total_score, item))
 
     scored.sort(key=lambda x: x[0], reverse=True)
-    return [l for _, l in scored[: crit.top_k]]
+    return [scored_item for _, scored_item in scored[: crit.top_k]]
 
 
 # 3. Metric Calculations
-def calculate_precision_at_k(recommended_ids: List[int], ground_truth: Dict[int, int], k: int) -> float:
+def calculate_precision_at_k(
+    recommended_ids: List[int], ground_truth: Dict[int, int], k: int
+) -> float:
     top_k = recommended_ids[:k]
     if not top_k:
         return 0.0
@@ -195,7 +438,9 @@ def calculate_precision_at_k(recommended_ids: List[int], ground_truth: Dict[int,
     return relevant_count / len(top_k)
 
 
-def calculate_recall_at_k(recommended_ids: List[int], ground_truth: Dict[int, int], k: int) -> float:
+def calculate_recall_at_k(
+    recommended_ids: List[int], ground_truth: Dict[int, int], k: int
+) -> float:
     top_k = recommended_ids[:k]
     total_relevant = sum(1 for item_id, rel in ground_truth.items() if rel >= 2)
     if total_relevant == 0:
@@ -249,13 +494,13 @@ def main():
 
         # Run Baseline Hard Filter
         res_hard = run_hard_filter_search(CATALOG, crit)
-        ids_hard = [l.id for l in res_hard]
+        ids_hard = [item.id for item in res_hard]
         if len(ids_hard) == 0:
             zero_results_hard += 1
 
         # Run Recommendation Engine
         res_rec = run_recommendation_scoring(CATALOG, crit)
-        ids_rec = [l.id for l in res_rec]
+        ids_rec = [item.id for item in res_rec]
         if len(ids_rec) == 0:
             zero_results_rec += 1
 
@@ -287,7 +532,9 @@ def main():
     print("-" * len(header))
     zero_h_rate = (zero_results_hard / num_scenarios) * 100
     zero_r_rate = (zero_results_rec / num_scenarios) * 100
-    print(f"{'Tỷ lệ kết quả rỗng':<18} | {zero_h_rate:<19.1f}% | {zero_r_rate:<21.1f}% | -{zero_h_rate - zero_r_rate:.1f}%")
+    print(
+        f"{'Tỷ lệ kết quả rỗng':<18} | {zero_h_rate:<19.1f}% | {zero_r_rate:<21.1f}% | -{zero_h_rate - zero_r_rate:.1f}%"
+    )
     print("=" * 75)
 
 

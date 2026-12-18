@@ -31,7 +31,7 @@ class AuthService:
             full_name=req.full_name.strip(),
             phone_number=req.phone_number.strip(),
             role=UserRole.USER.value,  # Strict assignment: Never trust client role
-            is_active=True
+            is_active=True,
         )
         return self.user_repo.create(user)
 
@@ -47,12 +47,12 @@ class AuthService:
         expires_minutes = settings.ACCESS_TOKEN_EXPIRE_MINUTES
         access_token = create_access_token(
             data={"sub": str(user.id), "email": user.email, "role": user.role},
-            expires_delta=timedelta(minutes=expires_minutes)
+            expires_delta=timedelta(minutes=expires_minutes),
         )
 
         return TokenResponse(
             access_token=access_token,
             token_type="bearer",
             expires_in=expires_minutes * 60,
-            user=UserResponse.model_validate(user)
+            user=UserResponse.model_validate(user),
         )

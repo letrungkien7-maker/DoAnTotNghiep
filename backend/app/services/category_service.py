@@ -25,7 +25,7 @@ class CategoryService:
         cat = Category(
             name=req.name.strip(),
             slug=req.slug.strip().lower(),
-            description=req.description.strip() if req.description else None
+            description=req.description.strip() if req.description else None,
         )
         created = self.repo.create(cat)
         return CategoryResponse.model_validate(created)

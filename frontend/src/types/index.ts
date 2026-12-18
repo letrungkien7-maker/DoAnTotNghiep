@@ -172,7 +172,7 @@ export interface Inquiry {
   sender_phone: string;
   sender_email?: string | null;
   message: string;
-  status: 'PENDING' | 'CONTACTED' | 'CLOSED';
+  status: 'NEW' | 'PENDING' | 'CONTACTED' | 'CLOSED';
   created_at: string;
 }
 

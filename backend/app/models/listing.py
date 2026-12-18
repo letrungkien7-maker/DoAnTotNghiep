@@ -52,12 +52,18 @@ class Listing(Base):
     __tablename__ = "listings"
 
     id: Mapped[int] = mapped_column(PK_BIGINT, primary_key=True, autoincrement=True)
-    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    category_id: Mapped[int] = mapped_column(Integer, ForeignKey("categories.id", ondelete="RESTRICT"), nullable=False)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    category_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("categories.id", ondelete="RESTRICT"), nullable=False
+    )
 
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
-    transaction_type: Mapped[str] = mapped_column(String(10), default=TransactionType.SALE.value, nullable=False)
+    transaction_type: Mapped[str] = mapped_column(
+        String(10), default=TransactionType.SALE.value, nullable=False
+    )
 
     price: Mapped[float] = mapped_column(Numeric(15, 2), nullable=False)
     price_unit: Mapped[str] = mapped_column(String(20), default="TOTAL", nullable=False)
@@ -75,7 +81,9 @@ class Listing(Base):
     latitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     longitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
 
-    status: Mapped[str] = mapped_column(String(20), default=ListingStatus.PENDING_APPROVAL.value, index=True, nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(20), default=ListingStatus.PENDING_APPROVAL.value, index=True, nullable=False
+    )
     rejection_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     view_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
@@ -85,11 +93,21 @@ class Listing(Base):
     # Relationships
     owner: Mapped["User"] = relationship("User", back_populates="listings")
     category: Mapped["Category"] = relationship("Category", back_populates="listings")
-    images: Mapped[List["ListingImage"]] = relationship("ListingImage", back_populates="listing", cascade="all, delete-orphan")
-    features: Mapped[List["ListingFeature"]] = relationship("ListingFeature", back_populates="listing", cascade="all, delete-orphan")
-    favorites: Mapped[List["Favorite"]] = relationship("Favorite", back_populates="listing", cascade="all, delete-orphan")
-    inquiries: Mapped[List["Inquiry"]] = relationship("Inquiry", back_populates="listing", cascade="all, delete-orphan")
-    views: Mapped[List["UserViewHistory"]] = relationship("UserViewHistory", back_populates="listing", cascade="all, delete-orphan")
+    images: Mapped[List["ListingImage"]] = relationship(
+        "ListingImage", back_populates="listing", cascade="all, delete-orphan"
+    )
+    features: Mapped[List["ListingFeature"]] = relationship(
+        "ListingFeature", back_populates="listing", cascade="all, delete-orphan"
+    )
+    favorites: Mapped[List["Favorite"]] = relationship(
+        "Favorite", back_populates="listing", cascade="all, delete-orphan"
+    )
+    inquiries: Mapped[List["Inquiry"]] = relationship(
+        "Inquiry", back_populates="listing", cascade="all, delete-orphan"
+    )
+    views: Mapped[List["UserViewHistory"]] = relationship(
+        "UserViewHistory", back_populates="listing", cascade="all, delete-orphan"
+    )
 
     __table_args__ = (
         Index("idx_listings_status_expired", "status", "expired_at"),
@@ -101,7 +119,9 @@ class ListingImage(Base):
     __tablename__ = "listing_images"
 
     id: Mapped[int] = mapped_column(PK_BIGINT, primary_key=True, autoincrement=True)
-    listing_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("listings.id", ondelete="CASCADE"), nullable=False)
+    listing_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("listings.id", ondelete="CASCADE"), nullable=False
+    )
     image_url: Mapped[str] = mapped_column(String(500), nullable=False)
     public_id: Mapped[str] = mapped_column(String(100), nullable=False)
     is_thumbnail: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
@@ -114,7 +134,9 @@ class ListingFeature(Base):
     __tablename__ = "listing_features"
 
     id: Mapped[int] = mapped_column(PK_BIGINT, primary_key=True, autoincrement=True)
-    listing_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("listings.id", ondelete="CASCADE"), nullable=False)
+    listing_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("listings.id", ondelete="CASCADE"), nullable=False
+    )
     feature_name: Mapped[str] = mapped_column(String(100), nullable=False)
 
     listing: Mapped["Listing"] = relationship("Listing", back_populates="features")

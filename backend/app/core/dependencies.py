@@ -24,7 +24,7 @@ security_bearer = HTTPBearer(auto_error=False)
 
 def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_bearer),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ) -> User:
     """Dependency that extracts and validates the Bearer token, returning the User entity."""
     if not credentials or not credentials.credentials:
@@ -52,7 +52,7 @@ def get_current_user(
 
 def get_optional_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_bearer),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ) -> Optional[User]:
     """Dependency returning the authenticated user if valid token present, or None for guests."""
     if not credentials or not credentials.credentials:
@@ -71,18 +71,14 @@ def get_optional_current_user(
     return user if (user and user.is_active) else None
 
 
-def get_current_active_user(
-    current_user: User = Depends(get_current_user)
-) -> User:
+def get_current_active_user(current_user: User = Depends(get_current_user)) -> User:
     """Dependency ensuring that the authenticated user's account is currently active."""
     if not current_user.is_active:
         raise InactiveUserException()
     return current_user
 
 
-def require_admin(
-    current_user: User = Depends(get_current_active_user)
-) -> User:
+def require_admin(current_user: User = Depends(get_current_active_user)) -> User:
     """Dependency restricting endpoint access to Quản trị viên (ADMIN) only."""
     if current_user.role != UserRole.ADMIN.value:
         raise PermissionDeniedException("Chức năng này yêu cầu quyền Quản trị viên (Admin)")
@@ -91,6 +87,7 @@ def require_admin(
 
 class LoginRateLimiter:
     """In-memory sliding window rate limiter to protect login endpoints against brute-force."""
+
     def __init__(self, max_attempts: int = 5, window_seconds: int = 60):
         self.max_attempts = max_attempts
         self.window_seconds = window_seconds
@@ -98,14 +95,20 @@ class LoginRateLimiter:
         self._lock = threading.Lock()
 
     def check(self, request: Request) -> None:
-        client_ip = request.client.host if request.client else "unknown"
+        forwarded_for = request.headers.get("X-Forwarded-For")
+        if forwarded_for:
+            client_ip = forwarded_for.split(",")[0].strip()
+        elif request.client and request.client.host:
+            client_ip = request.client.host
+        else:
+            client_ip = "unknown"
+
         now = datetime.now(timezone.utc).timestamp()
 
         with self._lock:
             # Purge timestamps outside the sliding window
             valid_timestamps = [
-                ts for ts in self._records[client_ip]
-                if now - ts < self.window_seconds
+                ts for ts in self._records[client_ip] if now - ts < self.window_seconds
             ]
             if len(valid_timestamps) >= self.max_attempts:
                 raise RateLimitExceededException(
@@ -113,6 +116,16 @@ class LoginRateLimiter:
                 )
             valid_timestamps.append(now)
             self._records[client_ip] = valid_timestamps
+
+            # Periodic cleanup of expired IPs to prevent unbounded memory growth
+            if len(self._records) > 500:
+                expired_keys = [
+                    ip
+                    for ip, timestamps in self._records.items()
+                    if not timestamps or now - timestamps[-1] >= self.window_seconds
+                ]
+                for ip in expired_keys:
+                    del self._records[ip]
 
 
 login_rate_limiter = LoginRateLimiter(max_attempts=10, window_seconds=60)

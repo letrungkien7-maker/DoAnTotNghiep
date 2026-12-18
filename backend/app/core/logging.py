@@ -14,9 +14,7 @@ def setup_logging() -> None:
         level=log_level,
         format=log_format,
         datefmt=date_format,
-        handlers=[
-            logging.StreamHandler(sys.stdout)
-        ]
+        handlers=[logging.StreamHandler(sys.stdout)],
     )
 
     # Silence overly verbose external loggers

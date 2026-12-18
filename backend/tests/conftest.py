@@ -37,6 +37,7 @@ def db_session() -> Generator[Session, None, None]:
 @pytest.fixture
 def client(db_session: Session) -> Generator[TestClient, None, None]:
     """Provide a TestClient with get_db overridden to use our test session."""
+
     def override_get_db():
         try:
             yield db_session
@@ -58,7 +59,7 @@ def test_user(db_session: Session) -> User:
         full_name="Nguyễn Văn User",
         phone_number="0912345678",
         role=UserRole.USER.value,
-        is_active=True
+        is_active=True,
     )
     db_session.add(user)
     db_session.commit()
@@ -75,7 +76,7 @@ def test_admin(db_session: Session) -> User:
         full_name="Trần Thị Admin",
         phone_number="0987654321",
         role=UserRole.ADMIN.value,
-        is_active=True
+        is_active=True,
     )
     db_session.add(admin)
     db_session.commit()
@@ -92,7 +93,7 @@ def inactive_user(db_session: Session) -> User:
         full_name="Lê Khóa Tài Khoản",
         phone_number="0900000000",
         role=UserRole.USER.value,
-        is_active=False
+        is_active=False,
     )
     db_session.add(user)
     db_session.commit()
@@ -127,7 +128,7 @@ def test_user_2(db_session: Session) -> User:
         full_name="Nguyễn Văn User 2",
         phone_number="0922334455",
         role=UserRole.USER.value,
-        is_active=True
+        is_active=True,
     )
     db_session.add(user)
     db_session.commit()
@@ -148,10 +149,9 @@ def user2_token_headers(test_user_2: User) -> dict:
 def sample_category(db_session: Session):
     """Create and return a sample property category."""
     from app.models.listing import Category
+
     cat = Category(
-        name="Căn hộ chung cư",
-        slug="can-ho-chung-cu",
-        description="Chung cư thương mại"
+        name="Căn hộ chung cư", slug="can-ho-chung-cu", description="Chung cư thương mại"
     )
     db_session.add(cat)
     db_session.commit()
@@ -171,6 +171,7 @@ def approved_listing(db_session: Session, test_user: User, sample_category):
         ListingStatus,
         TransactionType,
     )
+
     now = datetime.now(timezone.utc)
     listing = Listing(
         user_id=test_user.id,
@@ -188,19 +189,38 @@ def approved_listing(db_session: Session, test_user: User, sample_category):
         district="Thanh Xuân",
         status=ListingStatus.APPROVED.value,
         published_at=now - timedelta(days=1),
-        expired_at=now + timedelta(days=29)
+        expired_at=now + timedelta(days=29),
     )
     db_session.add(listing)
     db_session.commit()
     db_session.refresh(listing)
 
-    db_session.add_all([
-        ListingImage(listing_id=listing.id, image_url="https://cloudinary.com/img1.jpg", public_id="img1", is_thumbnail=True, display_order=0),
-        ListingImage(listing_id=listing.id, image_url="https://cloudinary.com/img2.jpg", public_id="img2", is_thumbnail=False, display_order=1),
-        ListingImage(listing_id=listing.id, image_url="https://cloudinary.com/img3.jpg", public_id="img3", is_thumbnail=False, display_order=2),
-        ListingFeature(listing_id=listing.id, feature_name="Ban công rộng"),
-    ])
+    db_session.add_all(
+        [
+            ListingImage(
+                listing_id=listing.id,
+                image_url="https://cloudinary.com/img1.jpg",
+                public_id="img1",
+                is_thumbnail=True,
+                display_order=0,
+            ),
+            ListingImage(
+                listing_id=listing.id,
+                image_url="https://cloudinary.com/img2.jpg",
+                public_id="img2",
+                is_thumbnail=False,
+                display_order=1,
+            ),
+            ListingImage(
+                listing_id=listing.id,
+                image_url="https://cloudinary.com/img3.jpg",
+                public_id="img3",
+                is_thumbnail=False,
+                display_order=2,
+            ),
+            ListingFeature(listing_id=listing.id, feature_name="Ban công rộng"),
+        ]
+    )
     db_session.commit()
     db_session.refresh(listing)
     return listing
-

@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import List, Optional, Tuple
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.listing import Listing, ListingStatus
@@ -20,7 +20,7 @@ class ListingRepository(BaseRepository[Listing]):
                 selectinload(Listing.category),
                 selectinload(Listing.images),
                 selectinload(Listing.features),
-                selectinload(Listing.owner)
+                selectinload(Listing.owner),
             )
             .where(Listing.id == listing_id)
         )
@@ -40,7 +40,7 @@ class ListingRepository(BaseRepository[Listing]):
         bedrooms: Optional[int] = None,
         sort_by: str = "newest",
         offset: int = 0,
-        limit: int = 12
+        limit: int = 12,
     ) -> Tuple[List[Listing], int]:
         """
         Search public listings:
@@ -49,18 +49,15 @@ class ListingRepository(BaseRepository[Listing]):
         now = datetime.now(timezone.utc)
         stmt = (
             select(Listing)
-            .options(
-                selectinload(Listing.category),
-                selectinload(Listing.images)
-            )
+            .options(selectinload(Listing.category), selectinload(Listing.images))
             .where(
                 Listing.status == ListingStatus.APPROVED.value,
-                or_(Listing.expired_at.is_(None), Listing.expired_at > now)
+                or_(Listing.expired_at.is_(None), Listing.expired_at > now),
             )
         )
         count_stmt = select(func.count(Listing.id)).where(
             Listing.status == ListingStatus.APPROVED.value,
-            or_(Listing.expired_at.is_(None), Listing.expired_at > now)
+            or_(Listing.expired_at.is_(None), Listing.expired_at > now),
         )
 
         if keyword:
@@ -68,7 +65,7 @@ class ListingRepository(BaseRepository[Listing]):
             cond = or_(
                 Listing.title.ilike(kw_pattern),
                 Listing.description.ilike(kw_pattern),
-                Listing.address_text.ilike(kw_pattern)
+                Listing.address_text.ilike(kw_pattern),
             )
             stmt = stmt.where(cond)
             count_stmt = count_stmt.where(cond)
@@ -127,19 +124,12 @@ class ListingRepository(BaseRepository[Listing]):
         return list(items), total
 
     def get_my_listings(
-        self,
-        user_id: int,
-        status: Optional[str] = None,
-        offset: int = 0,
-        limit: int = 10
+        self, user_id: int, status: Optional[str] = None, offset: int = 0, limit: int = 10
     ) -> Tuple[List[Listing], int]:
         """Fetch all listings owned by a specific user across any status."""
         stmt = (
             select(Listing)
-            .options(
-                selectinload(Listing.category),
-                selectinload(Listing.images)
-            )
+            .options(selectinload(Listing.category), selectinload(Listing.images))
             .where(Listing.user_id == user_id)
         )
         count_stmt = select(func.count(Listing.id)).where(Listing.user_id == user_id)
@@ -149,23 +139,21 @@ class ListingRepository(BaseRepository[Listing]):
             count_stmt = count_stmt.where(Listing.status == status.upper())
 
         total = self.db.execute(count_stmt).scalar() or 0
-        items = self.db.execute(
-            stmt.order_by(Listing.created_at.desc()).offset(offset).limit(limit)
-        ).scalars().all()
+        items = (
+            self.db.execute(stmt.order_by(Listing.created_at.desc()).offset(offset).limit(limit))
+            .scalars()
+            .all()
+        )
         return list(items), total
 
-    def get_pending_listings(
-        self,
-        offset: int = 0,
-        limit: int = 10
-    ) -> Tuple[List[Listing], int]:
+    def get_pending_listings(self, offset: int = 0, limit: int = 10) -> Tuple[List[Listing], int]:
         """Fetch listings waiting for Admin moderation."""
         stmt = (
             select(Listing)
             .options(
                 selectinload(Listing.category),
                 selectinload(Listing.images),
-                selectinload(Listing.owner)
+                selectinload(Listing.owner),
             )
             .where(Listing.status == ListingStatus.PENDING_APPROVAL.value)
         )
@@ -174,14 +162,18 @@ class ListingRepository(BaseRepository[Listing]):
         )
 
         total = self.db.execute(count_stmt).scalar() or 0
-        items = self.db.execute(
-            stmt.order_by(Listing.created_at.asc()).offset(offset).limit(limit)
-        ).scalars().all()
+        items = (
+            self.db.execute(stmt.order_by(Listing.created_at.asc()).offset(offset).limit(limit))
+            .scalars()
+            .all()
+        )
         return list(items), total
 
     def increment_view_count(self, listing_id: int) -> None:
         """Increment view_count atomically."""
-        listing = self.get_by_id(listing_id)
-        if listing:
-            listing.view_count += 1
-            self.db.commit()
+        self.db.execute(
+            update(Listing)
+            .where(Listing.id == listing_id)
+            .values(view_count=Listing.view_count + 1)
+        )
+        self.db.commit()

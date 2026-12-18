@@ -25,7 +25,8 @@ export const InquiriesPage: React.FC = () => {
     setLoading(true);
     try {
       const data = await interactionService.getReceivedInquiries();
-      setInquiries(data);
+      const items = Array.isArray(data) ? data : ((data as { items?: Inquiry[] })?.items || []);
+      setInquiries(items);
     } catch {
       setInquiries([]);
     } finally {
@@ -53,6 +54,7 @@ export const InquiriesPage: React.FC = () => {
 
   const getStatusBadge = (status: string) => {
     switch (status) {
+      case 'NEW':
       case 'PENDING':
         return (
           <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
@@ -156,7 +158,7 @@ export const InquiriesPage: React.FC = () => {
 
               {/* Status Update Actions */}
               <div className="flex flex-row md:flex-col gap-2 shrink-0 border-t md:border-t-0 md:border-l border-gray-100 pt-3 md:pt-0 md:pl-4">
-                {inq.status === 'PENDING' && (
+                {(inq.status === 'NEW' || inq.status === 'PENDING') && (
                   <button
                     disabled={updatingId === inq.id}
                     onClick={() => handleStatusUpdate(inq.id, 'CONTACTED')}

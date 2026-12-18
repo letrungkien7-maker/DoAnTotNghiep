@@ -14,7 +14,8 @@ export const FavoritesPage: React.FC = () => {
     setLoading(true);
     try {
       const data = await interactionService.getFavorites();
-      setFavorites(data);
+      const items = Array.isArray(data) ? data : ((data as { items?: ListingCardType[] })?.items || []);
+      setFavorites(items);
     } catch {
       setFavorites([]);
     } finally {

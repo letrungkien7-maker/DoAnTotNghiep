@@ -82,3 +82,18 @@ def get_similar_listings(
         data=result,
         message="Lấy bất động sản tương tự thành công",
     )
+
+
+@router.get(
+    "/cache/stats",
+    response_model=ResponseBase[dict],
+    status_code=status.HTTP_200_OK,
+    summary="Thống kê trạng thái bộ đệm gợi ý (Recommendation Cache Stats)",
+    description="Kiểm tra số lượng key đang cache và dung lượng bộ đệm in-memory TTL.",
+)
+def get_recommendation_cache_stats() -> ResponseBase[dict]:
+    from app.core.cache import recommendation_cache
+
+    return ResponseBase[dict](
+        success=True, data=recommendation_cache.stats(), message="Thống kê bộ đệm gợi ý"
+    )

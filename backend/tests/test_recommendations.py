@@ -1,11 +1,11 @@
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
-import pytest
+
 from fastapi.testclient import TestClient
 
 from app.models.listing import Listing, ListingFeature, ListingStatus, TransactionType
 from app.schemas.recommendation import RecommendationCriteria
-from app.services.recommendation_engine import RecommendationEngine, RecommendationWeights
+from app.services.recommendation_engine import RecommendationEngine
 
 
 def test_engine_price_scoring():
@@ -13,11 +13,14 @@ def test_engine_price_scoring():
     assert RecommendationEngine.calculate_price_score(3_000_000_000) == 1.0
 
     # 2. In range
-    assert RecommendationEngine.calculate_price_score(
-        price=3_500_000_000,
-        budget_min=3_000_000_000,
-        budget_max=4_000_000_000,
-    ) == 1.0
+    assert (
+        RecommendationEngine.calculate_price_score(
+            price=3_500_000_000,
+            budget_min=3_000_000_000,
+            budget_max=4_000_000_000,
+        )
+        == 1.0
+    )
 
     # 3. Under budget (gentle decay, >= 0.60)
     score_under = RecommendationEngine.calculate_price_score(
@@ -46,28 +49,37 @@ def test_engine_price_scoring():
 
 def test_engine_location_scoring():
     # Exact match
-    assert RecommendationEngine.calculate_location_score(
-        listing_province="Hà Nội",
-        listing_district="Nam Từ Liêm",
-        target_province="Hà Nội",
-        target_district="Nam Từ Liêm",
-    ) == 1.0
+    assert (
+        RecommendationEngine.calculate_location_score(
+            listing_province="Hà Nội",
+            listing_district="Nam Từ Liêm",
+            target_province="Hà Nội",
+            target_district="Nam Từ Liêm",
+        )
+        == 1.0
+    )
 
     # Same province, different district
-    assert RecommendationEngine.calculate_location_score(
-        listing_province="Hà Nội",
-        listing_district="Cầu Giấy",
-        target_province="Hà Nội",
-        target_district="Nam Từ Liêm",
-    ) == 0.50
+    assert (
+        RecommendationEngine.calculate_location_score(
+            listing_province="Hà Nội",
+            listing_district="Cầu Giấy",
+            target_province="Hà Nội",
+            target_district="Nam Từ Liêm",
+        )
+        == 0.50
+    )
 
     # Different province
-    assert RecommendationEngine.calculate_location_score(
-        listing_province="Đà Nẵng",
-        listing_district="Hải Châu",
-        target_province="Hà Nội",
-        target_district="Nam Từ Liêm",
-    ) == 0.0
+    assert (
+        RecommendationEngine.calculate_location_score(
+            listing_province="Đà Nẵng",
+            listing_district="Hải Châu",
+            target_province="Hà Nội",
+            target_district="Nam Từ Liêm",
+        )
+        == 0.0
+    )
 
 
 def test_engine_category_and_bedroom_scoring():

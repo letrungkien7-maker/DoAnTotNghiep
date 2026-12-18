@@ -1,5 +1,5 @@
 import re
-from typing import Dict, List, Optional, Tuple
+from typing import Optional, Tuple
 
 from app.schemas.chat import ChatIntent, ExtractedCriteria
 
@@ -27,11 +27,21 @@ DISTRICT_MAPPING = {
     "quận 1": ("Hồ Chí Minh", "Quận 1"),
     "quận 2": ("Hồ Chí Minh", "Thủ Đức"),
     "quận 3": ("Hồ Chí Minh", "Quận 3"),
+    "quận 4": ("Hồ Chí Minh", "Quận 4"),
+    "quận 5": ("Hồ Chí Minh", "Quận 5"),
+    "quận 6": ("Hồ Chí Minh", "Quận 6"),
     "quận 7": ("Hồ Chí Minh", "Quận 7"),
+    "quận 8": ("Hồ Chí Minh", "Quận 8"),
+    "quận 9": ("Hồ Chí Minh", "Thủ Đức"),
+    "quận 10": ("Hồ Chí Minh", "Quận 10"),
+    "quận 11": ("Hồ Chí Minh", "Quận 11"),
+    "quận 12": ("Hồ Chí Minh", "Quận 12"),
     "bình thạnh": ("Hồ Chí Minh", "Bình Thạnh"),
     "thủ đức": ("Hồ Chí Minh", "Thủ Đức"),
     "phú nhuận": ("Hồ Chí Minh", "Phú Nhuận"),
     "tân bình": ("Hồ Chí Minh", "Tân Bình"),
+    "bình tân": ("Hồ Chí Minh", "Bình Tân"),
+    "gò vấp": ("Hồ Chí Minh", "Gò Vấp"),
     # Đà Nẵng
     "hải châu": ("Đà Nẵng", "Hải Châu"),
     "sơn trà": ("Đà Nẵng", "Sơn Trà"),
@@ -40,7 +50,18 @@ DISTRICT_MAPPING = {
     "liên chiểu": ("Đà Nẵng", "Liên Chiểu"),
 }
 
-PROVINCES = ["hà nội", "hồ chí minh", "sài gòn", "đà nẵng", "hải phòng", "bình dương", "đồng nai", "cần thơ"]
+SORTED_DISTRICTS = sorted(DISTRICT_MAPPING.items(), key=lambda item: len(item[0]), reverse=True)
+
+PROVINCES = [
+    "hà nội",
+    "hồ chí minh",
+    "sài gòn",
+    "đà nẵng",
+    "hải phòng",
+    "bình dương",
+    "đồng nai",
+    "cần thơ",
+]
 
 CATEGORY_KEYWORDS = {
     1: ["chung cư", "căn hộ", "tập thể", "apartment", "condo"],
@@ -59,7 +80,10 @@ CATEGORY_NAMES = {
 }
 
 FEATURE_KEYWORDS = [
-    ("Nội thất đầy đủ", ["nội thất đầy đủ", "full nội thất", "full đồ", "đầy đủ đồ", "full furniture"]),
+    (
+        "Nội thất đầy đủ",
+        ["nội thất đầy đủ", "full nội thất", "full đồ", "đầy đủ đồ", "full furniture"],
+    ),
     ("Sổ đỏ chính chủ", ["sổ đỏ", "sổ hồng", "chính chủ", "pháp lý rõ ràng", "sổ lâu dài"]),
     ("Gara ô tô", ["gara", "ô tô", "chỗ để xe", "oto", "ô tô đỗ cửa", "đường ô tô"]),
     ("Bể bơi", ["bể bơi", "hồ bơi", "swimming pool"]),
@@ -68,8 +92,19 @@ FEATURE_KEYWORDS = [
 ]
 
 OUT_OF_SCOPE_KEYWORDS = [
-    "thời tiết", "nấu ăn", "công thức", "bài thơ", "viết code", "lập trình",
-    "bóng đá", "tổng thống", "ca sĩ", "phim ảnh", "chứng khoán", "tiền ảo", "bitcoin"
+    "thời tiết",
+    "nấu ăn",
+    "công thức",
+    "bài thơ",
+    "viết code",
+    "lập trình",
+    "bóng đá",
+    "tổng thống",
+    "ca sĩ",
+    "phim ảnh",
+    "chứng khoán",
+    "tiền ảo",
+    "bitcoin",
 ]
 
 
@@ -90,8 +125,20 @@ class VietnameseEntityExtractor:
 
         # Check search intent
         search_indicators = [
-            "tìm", "mua", "thuê", "cần", "có căn", "có nhà", "giá", "tỷ", "triệu",
-            "chung cư", "phòng ngủ", "khu vực", "quận", "đăng tin"
+            "tìm",
+            "mua",
+            "thuê",
+            "cần",
+            "có căn",
+            "có nhà",
+            "giá",
+            "tỷ",
+            "triệu",
+            "chung cư",
+            "phòng ngủ",
+            "khu vực",
+            "quận",
+            "đăng tin",
         ]
         if any(ind in lower for ind in search_indicators):
             return ChatIntent(intent_type="SEARCH_LISTINGS", confidence=0.90)
@@ -104,7 +151,18 @@ class VietnameseEntityExtractor:
         criteria = ExtractedCriteria()
 
         # 1. Transaction Type
-        if any(w in lower for w in ["cho thuê", "cần thuê", "thuê nhà", "thuê căn", "tìm thuê", "thuê phòng", "thuê"]):
+        if any(
+            w in lower
+            for w in [
+                "cho thuê",
+                "cần thuê",
+                "thuê nhà",
+                "thuê căn",
+                "tìm thuê",
+                "thuê phòng",
+                "thuê",
+            ]
+        ):
             criteria.transaction_type = "RENT"
         elif any(w in lower for w in ["mua", "bán", "cần mua", "tìm mua", "mua bán"]):
             criteria.transaction_type = "SALE"
@@ -117,9 +175,8 @@ class VietnameseEntityExtractor:
                 break
 
         # 3. Location (District & Province)
-        for dist_key, (prov, dist) in DISTRICT_MAPPING.items():
-            # Use word boundary / contains
-            if dist_key in lower:
+        for dist_key, (prov, dist) in SORTED_DISTRICTS:
+            if re.search(rf"\b{re.escape(dist_key)}\b", lower):
                 criteria.province = prov
                 criteria.district = dist
                 break
@@ -127,7 +184,9 @@ class VietnameseEntityExtractor:
         if not criteria.province:
             for prov in PROVINCES:
                 if prov in lower:
-                    criteria.province = "Hồ Chí Minh" if prov in ["hồ chí minh", "sài gòn"] else prov.title()
+                    criteria.province = (
+                        "Hồ Chí Minh" if prov in ["hồ chí minh", "sài gòn"] else prov.title()
+                    )
                     break
 
         # 4. Bedrooms
@@ -140,7 +199,9 @@ class VietnameseEntityExtractor:
                 pass
 
         # 5. Price / Budget
-        criteria.budget_min, criteria.budget_max = cls._extract_price_range(lower, criteria.transaction_type)
+        criteria.budget_min, criteria.budget_max = cls._extract_price_range(
+            lower, criteria.transaction_type
+        )
 
         # 6. Area
         area_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:m2|m²|mét vuông)", lower)
@@ -166,19 +227,25 @@ class VietnameseEntityExtractor:
         return criteria
 
     @staticmethod
-    def _extract_price_range(lower: str, transaction_type: Optional[str]) -> Tuple[Optional[float], Optional[float]]:
+    def _extract_price_range(
+        lower: str, transaction_type: Optional[str]
+    ) -> Tuple[Optional[float], Optional[float]]:
         b_min = None
         b_max = None
 
         # Range pattern: "từ 2 đến 3.5 tỷ", "2 - 3 tỷ", "2-3 tỷ"
-        range_ty_match = re.search(r"(?:từ\s*)?(\d+(?:\.\d+)?)\s*(?:đến|-|tới)\s*(\d+(?:\.\d+)?)\s*(?:tỷ|ty)", lower)
+        range_ty_match = re.search(
+            r"(?:từ\s*)?(\d+(?:\.\d+)?)\s*(?:đến|-|tới)\s*(\d+(?:\.\d+)?)\s*(?:tỷ|ty)", lower
+        )
         if range_ty_match:
             b_min = float(range_ty_match.group(1)) * 1_000_000_000
             b_max = float(range_ty_match.group(2)) * 1_000_000_000
             return b_min, b_max
 
         # Range triệu: "từ 10 đến 15 triệu", "10-15 triệu"
-        range_tr_match = re.search(r"(?:từ\s*)?(\d+(?:\.\d+)?)\s*(?:đến|-|tới)\s*(\d+(?:\.\d+)?)\s*(?:triệu|tr)", lower)
+        range_tr_match = re.search(
+            r"(?:từ\s*)?(\d+(?:\.\d+)?)\s*(?:đến|-|tới)\s*(\d+(?:\.\d+)?)\s*(?:triệu|tr)", lower
+        )
         if range_tr_match:
             b_min = float(range_tr_match.group(1)) * 1_000_000
             b_max = float(range_tr_match.group(2)) * 1_000_000
@@ -241,5 +308,7 @@ class VietnameseEntityExtractor:
         has_features = bool(criteria.features)
 
         # If zero specific filter attributes extracted
-        count_specified = sum([has_location, has_budget, has_category, has_features, bool(criteria.bedrooms)])
+        count_specified = sum(
+            [has_location, has_budget, has_category, has_features, bool(criteria.bedrooms)]
+        )
         return count_specified <= 1

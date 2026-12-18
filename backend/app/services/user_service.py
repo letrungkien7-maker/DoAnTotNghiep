@@ -34,14 +34,14 @@ class UserService:
         pagination: PaginationParams,
         role: Optional[str] = None,
         is_active: Optional[bool] = None,
-        search: Optional[str] = None
+        search: Optional[str] = None,
     ) -> PaginatedResponse[UserResponse]:
         users, total = self.user_repo.get_paginated(
             offset=pagination.offset,
             limit=pagination.size,
             role=role,
             is_active=is_active,
-            search=search
+            search=search,
         )
         total_pages = (total + pagination.size - 1) // pagination.size if total > 0 else 0
         return PaginatedResponse[UserResponse](
@@ -49,7 +49,7 @@ class UserService:
             total=total,
             page=pagination.page,
             size=pagination.size,
-            total_pages=total_pages
+            total_pages=total_pages,
         )
 
     def admin_update_status(self, user_id: int, is_active: bool) -> User:

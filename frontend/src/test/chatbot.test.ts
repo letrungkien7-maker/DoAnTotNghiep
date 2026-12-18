@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { chatbotService } from '@/services/chatbot.service';
+import { chatbotService, ChatMessageResponse } from '@/services/chatbot.service';
 import { apiClient } from '@/services/api';
 
 vi.mock('@/services/api', () => ({
@@ -98,5 +98,46 @@ describe('Chatbot Service', () => {
     const deleted = await chatbotService.deleteSession('sess-1');
     expect(apiClient.delete).toHaveBeenCalledWith('/chatbot/sessions/sess-1');
     expect(deleted).toBe(true);
+  });
+
+  it('sendMessageStream uses access_token from localStorage and streams tokens', async () => {
+    localStorage.setItem('access_token', 'mocked-jwt-token');
+
+    const sseData =
+      'event: token\ndata: {"token":"Xin chào"}\n\n' +
+      'event: complete\ndata: {"id":1,"session_id":"sess-1","sender":"ASSISTANT","message_text":"Xin chào!","created_at":"2026-01-01T00:00:00Z"}\n\n';
+
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode(sseData));
+        controller.close();
+      },
+    });
+
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      body: stream,
+    });
+    global.fetch = mockFetch;
+
+    const tokens: string[] = [];
+    let completedData: ChatMessageResponse | null = null;
+
+    await chatbotService.sendMessageStream(
+      { message: 'Alo', session_id: 'sess-1' },
+      (token) => tokens.push(token),
+      (data) => {
+        completedData = data;
+      }
+    );
+
+    expect(mockFetch).toHaveBeenCalled();
+    const fetchArgs = mockFetch.mock.calls[0];
+    expect(fetchArgs[1].headers['Authorization']).toBe('Bearer mocked-jwt-token');
+    expect(tokens).toEqual(['Xin chào']);
+    expect((completedData as ChatMessageResponse | null)?.message_text).toBe('Xin chào!');
+
+    localStorage.removeItem('access_token');
   });
 });

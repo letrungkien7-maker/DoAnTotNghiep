@@ -25,30 +25,24 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     full_name: Mapped[str] = mapped_column(String(100), nullable=False)
     phone_number: Mapped[str] = mapped_column(String(20), nullable=False)
-    role: Mapped[str] = mapped_column(String(20), default=UserRole.USER.value, index=True, nullable=False)
+    role: Mapped[str] = mapped_column(
+        String(20), default=UserRole.USER.value, index=True, nullable=False
+    )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     avatar_url: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
 
     # Relationships
     listings: Mapped[List["Listing"]] = relationship(
-        "Listing",
-        back_populates="owner",
-        cascade="all, delete-orphan"
+        "Listing", back_populates="owner", cascade="all, delete-orphan"
     )
     favorites: Mapped[List["Favorite"]] = relationship(
-        "Favorite",
-        back_populates="user",
-        cascade="all, delete-orphan"
+        "Favorite", back_populates="user", cascade="all, delete-orphan"
     )
     inquiries: Mapped[List["Inquiry"]] = relationship(
-        "Inquiry",
-        back_populates="seeker",
-        foreign_keys="Inquiry.seeker_id"
+        "Inquiry", back_populates="seeker", foreign_keys="Inquiry.seeker_id"
     )
     chat_sessions: Mapped[List["ChatSession"]] = relationship(
-        "ChatSession",
-        back_populates="user",
-        cascade="all, delete-orphan"
+        "ChatSession", back_populates="user", cascade="all, delete-orphan"
     )
 
     def is_admin(self) -> bool:

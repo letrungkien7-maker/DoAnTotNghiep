@@ -26,7 +26,8 @@ export const MyListingsPage: React.FC = () => {
     setLoading(true);
     try {
       const data = await listingService.getMyListings();
-      setListings(data);
+      const items = Array.isArray(data) ? data : ((data as { items?: ListingCardType[] })?.items || []);
+      setListings(items);
     } catch {
       setListings([]);
     } finally {

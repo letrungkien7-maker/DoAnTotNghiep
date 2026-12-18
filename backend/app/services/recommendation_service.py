@@ -1,10 +1,11 @@
 from collections import Counter
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import List, Optional, cast
 
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.cache import recommendation_cache
 from app.models.interaction import Favorite, UserViewHistory
 from app.models.listing import Listing, ListingStatus
 from app.schemas.recommendation import (
@@ -13,7 +14,7 @@ from app.schemas.recommendation import (
     RecommendedListingItem,
     ScoreBreakdown,
 )
-from app.services.recommendation_engine import RecommendationEngine, RecommendationWeights
+from app.services.recommendation_engine import RecommendationEngine
 
 
 class RecommendationService:
@@ -84,21 +85,38 @@ class RecommendationService:
         Content-based multi-criteria scoring algorithm.
         Supports soft constraint relaxation to eliminate zero-result dead ends.
         """
+        cache_key = None
+        if user_id is None:
+            cache_key = f"crit_{criteria.model_dump_json()}_{criteria.top_k}"
+            cached = recommendation_cache.get(cache_key)
+            if cached is not None:
+                return cast(RecommendationResponse, cached)
+
         stmt = self._get_base_approved_query()
 
         # Hard filters: transaction type
         if criteria.transaction_type:
             stmt = stmt.where(Listing.transaction_type == criteria.transaction_type)
 
+        # Coarse filter on category_id if provided
+        if criteria.category_id:
+            stmt = stmt.where(Listing.category_id == criteria.category_id)
+
+        # Coarse filter on budget if provided (allow generous range to prevent false exclusion)
+        if criteria.target_price:
+            stmt = stmt.where(Listing.price <= criteria.target_price * 2.0)
+        elif criteria.budget_max:
+            stmt = stmt.where(Listing.price <= criteria.budget_max * 2.0)
+
         # Soft filter on Province if provided (relax to all if fewer than 5 candidates in province)
         if criteria.province:
-            province_stmt = stmt.where(Listing.province == criteria.province)
+            province_stmt = stmt.where(Listing.province == criteria.province).limit(200)
             candidates = list(self.db.scalars(province_stmt).all())
             if len(candidates) < 5:
                 # Fallback to broader candidate pool if strict province yields too few candidates
-                candidates = list(self.db.scalars(stmt).all())
+                candidates = list(self.db.scalars(stmt.limit(200)).all())
         else:
-            candidates = list(self.db.scalars(stmt).all())
+            candidates = list(self.db.scalars(stmt.limit(200)).all())
 
         if not candidates:
             return RecommendationResponse(
@@ -131,12 +149,17 @@ class RecommendationService:
         scored_items.sort(key=lambda x: (x.match_score, x.view_count), reverse=True)
         top_results = scored_items[: criteria.top_k]
 
-        return RecommendationResponse(
+        res = RecommendationResponse(
             items=top_results,
             total=len(top_results),
-            strategy="HYBRID_EXPLICIT_IMPLICIT" if user_profile_applied else "CONTENT_BASED_SCORING",
+            strategy="HYBRID_EXPLICIT_IMPLICIT"
+            if user_profile_applied
+            else "CONTENT_BASED_SCORING",
             user_profile_applied=user_profile_applied,
         )
+        if cache_key:
+            recommendation_cache.set(cache_key, res, ttl=120)
+        return res
 
     def get_personalized_feed(
         self,
@@ -176,6 +199,11 @@ class RecommendationService:
         Find content-based similar listings for 'Bất động sản tương tự'.
         Uses multi-dimensional vector cosine similarity.
         """
+        cache_key = f"similar_{listing_id}_{limit}"
+        cached = recommendation_cache.get(cache_key)
+        if cached is not None:
+            return cast(RecommendationResponse, cached)
+
         target = self.db.scalar(
             select(Listing)
             .options(
@@ -192,22 +220,27 @@ class RecommendationService:
 
         # Candidates pool: approved listings in the same transaction type
         now = datetime.now(timezone.utc)
-        candidates = list(
-            self.db.scalars(
-                select(Listing)
-                .options(
-                    selectinload(Listing.category),
-                    selectinload(Listing.images),
-                    selectinload(Listing.features),
-                )
-                .where(
-                    Listing.id != listing_id,
-                    Listing.status == ListingStatus.APPROVED.value,
-                    Listing.expired_at > now,
-                    Listing.transaction_type == target.transaction_type,
-                )
-            ).all()
+        similar_stmt = (
+            select(Listing)
+            .options(
+                selectinload(Listing.category),
+                selectinload(Listing.images),
+                selectinload(Listing.features),
+            )
+            .where(
+                Listing.id != listing_id,
+                Listing.status == ListingStatus.APPROVED.value,
+                Listing.expired_at > now,
+                Listing.transaction_type == target.transaction_type,
+            )
         )
+        if target.province:
+            prov_stmt = similar_stmt.where(Listing.province == target.province).limit(200)
+            candidates = list(self.db.scalars(prov_stmt).all())
+            if len(candidates) < 5:
+                candidates = list(self.db.scalars(similar_stmt.limit(200)).all())
+        else:
+            candidates = list(self.db.scalars(similar_stmt.limit(200)).all())
 
         scored = []
         for c in candidates:
@@ -233,12 +266,14 @@ class RecommendationService:
         scored.sort(key=lambda x: x.match_score, reverse=True)
         top = scored[:limit]
 
-        return RecommendationResponse(
+        res = RecommendationResponse(
             items=top,
             total=len(top),
             strategy="ITEM_TO_ITEM_SIMILARITY",
             user_profile_applied=False,
         )
+        recommendation_cache.set(cache_key, res, ttl=180)
+        return res
 
     def _build_user_profile(
         self,
@@ -249,7 +284,7 @@ class RecommendationService:
         Aggregate user interaction history from favorites and views.
         Returns dictionary of inferred preferences.
         """
-        interacted_listing_ids = set()
+        interacted_listing_ids: set[int] = set()
 
         if user_id:
             fav_ids = self.db.scalars(
@@ -287,22 +322,24 @@ class RecommendationService:
         if not listings:
             return None
 
-        categories = [l.category_id for l in listings]
-        provinces = [l.province for l in listings]
-        districts = [l.district for l in listings]
-        transaction_types = [l.transaction_type for l in listings]
-        prices = [float(l.price) for l in listings]
-        areas = [float(l.area) for l in listings]
+        categories = [lst.category_id for lst in listings]
+        provinces = [lst.province for lst in listings]
+        districts = [lst.district for lst in listings]
+        transaction_types = [lst.transaction_type for lst in listings]
+        prices = [float(lst.price) for lst in listings]
+        areas = [float(lst.area) for lst in listings]
 
         all_features = []
-        for l in listings:
-            for f in l.features:
+        for lst in listings:
+            for f in lst.features:
                 all_features.append(f.feature_name)
 
         dominant_cat = Counter(categories).most_common(1)[0][0] if categories else None
         dominant_prov = Counter(provinces).most_common(1)[0][0] if provinces else None
         dominant_dist = Counter(districts).most_common(1)[0][0] if districts else None
-        dominant_tt = Counter(transaction_types).most_common(1)[0][0] if transaction_types else "SALE"
+        dominant_tt = (
+            Counter(transaction_types).most_common(1)[0][0] if transaction_types else "SALE"
+        )
         avg_price = sum(prices) / len(prices) if prices else 0.0
         avg_area = sum(areas) / len(areas) if areas else 0.0
         top_feats = [feat for feat, _ in Counter(all_features).most_common(3)]
@@ -337,7 +374,6 @@ class RecommendationService:
 
     def _get_cold_start_recommendations(self, limit: int = 10) -> RecommendationResponse:
         """Popularity-based fallback for cold start users."""
-        now = datetime.now(timezone.utc)
         stmt = (
             self._get_base_approved_query()
             .order_by(desc(Listing.view_count), desc(Listing.published_at))
@@ -346,7 +382,7 @@ class RecommendationService:
         popular = list(self.db.scalars(stmt).all())
 
         items = []
-        for l in popular:
+        for lst in popular:
             breakdown = ScoreBreakdown(
                 price_score=1.0,
                 location_score=1.0,
@@ -358,7 +394,7 @@ class RecommendationService:
                 match_percentage=100.0,
             )
             reasons = ["Bất động sản nổi bật có lượt quan tâm cao nhất hệ thống"]
-            items.append(self._convert_to_dto(l, 1.0, breakdown, reasons))
+            items.append(self._convert_to_dto(lst, 1.0, breakdown, reasons))
 
         return RecommendationResponse(
             items=items,

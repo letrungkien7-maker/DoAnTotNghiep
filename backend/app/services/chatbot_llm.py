@@ -1,5 +1,5 @@
 import logging
-from typing import Any, Dict, List, Optional
+from typing import List, Optional
 
 from app.core.config import Settings
 from app.schemas.chat import ExtractedCriteria
@@ -10,14 +10,17 @@ logger = logging.getLogger(__name__)
 
 class ChatbotLLM:
     """
-    LLM and Response Synthesis Engine for Real Estate Assistant.
-    Provides natural language generation grounded strictly in retrieved database facts.
+    Deterministic Grounded Response Synthesis Engine for Real Estate Assistant.
+    Provides natural language generation grounded strictly in retrieved database facts
+    via rule-based templates, guaranteeing zero hallucination.
+    External LLM API keys (Gemini / OpenAI) are tracked for optional cloud extensions.
     """
 
     def __init__(self, settings: Optional[Settings] = None):
-        self.settings = settings or Settings()
-        self.has_gemini = bool(self.settings.GEMINI_API_KEY)
-        self.has_openai = bool(self.settings.OPENAI_API_KEY)
+        self.settings: Settings = settings or Settings()
+        # Optional cloud LLM integration capability flags
+        self.has_gemini: bool = bool(self.settings.GEMINI_API_KEY)
+        self.has_openai: bool = bool(self.settings.OPENAI_API_KEY)
 
     def generate_clarification_prompt(self, criteria: ExtractedCriteria) -> str:
         """Asks user clarifying questions when criteria are underspecified."""
@@ -30,12 +33,14 @@ class ChatbotLLM:
             questions.append("Khu vực mong muốn (quận/huyện, thành phố)?")
 
         if not criteria.budget_min and not criteria.budget_max:
-            questions.append("Khoảng ngân sách dự kiến của bạn (Ví dụ: dưới 3 tỷ, 10-15 triệu/tháng)?")
+            questions.append(
+                "Khoảng ngân sách dự kiến của bạn (Ví dụ: dưới 3 tỷ, 10-15 triệu/tháng)?"
+            )
 
         if not criteria.category_id:
             questions.append("Loại hình bất động sản (Chung cư, Nhà riêng, Biệt thự hay Đất nền)?")
 
-        joined_qs = "\n".join(f"{idx+1}. {q}" for idx, q in enumerate(questions[:3]))
+        joined_qs = "\n".join(f"{idx + 1}. {q}" for idx, q in enumerate(questions[:3]))
 
         return (
             "Chào bạn! Tôi rất sẵn lòng hỗ trợ tìm kiếm bất động sản phù hợp nhất cho bạn. "
@@ -65,8 +70,10 @@ class ChatbotLLM:
             return self._generate_zero_result_reply(criteria)
 
         # Context summary
-        loc_str = f" tại {criteria.district}, {criteria.province}" if criteria.district and criteria.province else (
-            f" tại {criteria.province}" if criteria.province else ""
+        loc_str = (
+            f" tại {criteria.district}, {criteria.province}"
+            if criteria.district and criteria.province
+            else (f" tại {criteria.province}" if criteria.province else "")
         )
         cat_str = f" {criteria.category_name}" if criteria.category_name else " bất động sản"
         tx_str = "thuê" if criteria.transaction_type == "RENT" else "bán"
@@ -74,17 +81,17 @@ class ChatbotLLM:
         header = f"Tôi đã tìm thấy **{len(listings)}**{cat_str} {tx_str}{loc_str} phù hợp nhất với tiêu chí của bạn:"
 
         items_summary: List[str] = []
-        for idx, l in enumerate(listings[:3]):
+        for idx, lst in enumerate(listings[:3]):
             price_text = (
-                f"{l.price / 1_000_000_000:.2f} tỷ"
-                if l.price >= 1_000_000_000
-                else f"{l.price / 1_000_000:.0f} triệu/tháng"
+                f"{lst.price / 1_000_000_000:.2f} tỷ"
+                if lst.price >= 1_000_000_000
+                else f"{lst.price / 1_000_000:.0f} triệu/tháng"
             )
-            reasons_text = f" ({'; '.join(l.match_reasons[:2])})" if l.match_reasons else ""
+            reasons_text = f" ({'; '.join(lst.match_reasons[:2])})" if lst.match_reasons else ""
             item_line = (
-                f"{idx+1}. **{l.title}**\n"
-                f"   • Giá: **{price_text}** | Diện tích: **{l.area} m²** | Vị trí: {l.district}, {l.province}\n"
-                f"   • Mức độ phù hợp: **{l.match_percentage}%**{reasons_text}"
+                f"{idx + 1}. **{lst.title}**\n"
+                f"   • Giá: **{price_text}** | Diện tích: **{lst.area} m²** | Vị trí: {lst.district}, {lst.province}\n"
+                f"   • Mức độ phù hợp: **{lst.match_percentage}%**{reasons_text}"
             )
             items_summary.append(item_line)
 
@@ -97,7 +104,11 @@ class ChatbotLLM:
         return f"{header}\n\n{body}{footer}"
 
     def _generate_zero_result_reply(self, criteria: ExtractedCriteria) -> str:
-        loc_info = f" tại {criteria.district or criteria.province}" if criteria.district or criteria.province else ""
+        loc_info = (
+            f" tại {criteria.district or criteria.province}"
+            if criteria.district or criteria.province
+            else ""
+        )
         price_info = (
             f" với ngân sách dưới {criteria.budget_max / 1_000_000_000:.1f} tỷ"
             if criteria.budget_max and criteria.budget_max >= 1_000_000_000

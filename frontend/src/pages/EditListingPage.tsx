@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Building2,
-  Trash2,
   Image as ImageIcon,
   AlertCircle,
   Loader2,
@@ -11,6 +10,7 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import { Category, ListingDetail, ListingImage } from '@/types';
+import { ImageUploadField } from '@/components/listings/ImageUploadField';
 import { categoryService } from '@/services/category.service';
 import { listingService } from '@/services/listing.service';
 import { getErrorMessage } from '@/services/api';
@@ -45,7 +45,6 @@ export const EditListingPage: React.FC = () => {
   const [features, setFeatures] = useState<string[]>([]);
   const [newFeature, setNewFeature] = useState('');
   const [images, setImages] = useState<ListingImage[]>([]);
-  const [imageUrlInput, setImageUrlInput] = useState('');
 
   useEffect(() => {
     if (!id) return;
@@ -94,35 +93,6 @@ export const EditListingPage: React.FC = () => {
 
   const handleRemoveFeature = (feat: string) => {
     setFeatures(features.filter((f) => f !== feat));
-  };
-
-  const handleAddImage = () => {
-    if (!imageUrlInput.trim()) return;
-    const newImg: ListingImage = {
-      image_url: imageUrlInput.trim(),
-      public_id: `img_${Date.now()}`,
-      is_thumbnail: images.length === 0,
-      display_order: images.length,
-    };
-    setImages([...images, newImg]);
-    setImageUrlInput('');
-  };
-
-  const handleRemoveImage = (index: number) => {
-    const updated = images.filter((_, i) => i !== index);
-    if (updated.length > 0 && !updated.some((img) => img.is_thumbnail)) {
-      updated[0].is_thumbnail = true;
-    }
-    setImages(updated);
-  };
-
-  const handleSetThumbnail = (index: number) => {
-    setImages(
-      images.map((img, i) => ({
-        ...img,
-        is_thumbnail: i === index,
-      }))
-    );
   };
 
   const handleSubmit = async (submitForApproval: boolean) => {
@@ -399,53 +369,7 @@ export const EditListingPage: React.FC = () => {
               <span>4. Hình ảnh ({images.length}/10)</span>
             </h2>
 
-            <div className="flex gap-2">
-              <input
-                type="url"
-                value={imageUrlInput}
-                onChange={(e) => setImageUrlInput(e.target.value)}
-                placeholder="https://..."
-                className="flex-1 px-3 py-2 border border-gray-300 rounded-xl"
-              />
-              <button
-                type="button"
-                onClick={handleAddImage}
-                className="px-4 py-2 bg-blue-600 text-white rounded-xl"
-              >
-                Thêm ảnh
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              {images.map((img, idx) => (
-                <div
-                  key={idx}
-                  className={`relative rounded-xl overflow-hidden border-2 aspect-[4/3] group ${
-                    img.is_thumbnail ? 'border-blue-600 ring-2 ring-blue-200' : 'border-gray-200'
-                  }`}
-                >
-                  <img src={img.image_url} alt="Preview" className="w-full h-full object-cover" />
-                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center space-x-2">
-                    {!img.is_thumbnail && (
-                      <button
-                        type="button"
-                        onClick={() => handleSetThumbnail(idx)}
-                        className="p-1 bg-blue-600 text-white rounded text-[10px]"
-                      >
-                        Đại diện
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveImage(idx)}
-                      className="p-1 bg-red-600 text-white rounded"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
+<ImageUploadField images={images} onChange={setImages} maxImages={10} />
           </div>
 
           {/* Actions */}

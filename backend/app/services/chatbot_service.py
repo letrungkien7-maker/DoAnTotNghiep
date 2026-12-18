@@ -1,6 +1,5 @@
 import logging
 import uuid
-from datetime import datetime, timezone
 from typing import List, Optional
 
 from sqlalchemy import desc, select
@@ -77,7 +76,9 @@ class ChatbotService:
         # 5. Handle General Greeting or severely underspecified request
         if intent.intent_type == "GENERAL_INQUIRY" or (
             VietnameseEntityExtractor.is_underspecified(merged_criteria)
-            and not any([merged_criteria.district, merged_criteria.budget_max, merged_criteria.category_id])
+            and not any(
+                [merged_criteria.district, merged_criteria.budget_max, merged_criteria.category_id]
+            )
         ):
             reply_text = self.llm.generate_clarification_prompt(merged_criteria)
             return self._save_and_respond(
@@ -139,11 +140,10 @@ class ChatbotService:
         user_id: Optional[int],
     ) -> ChatSession:
         if session_id:
-            existing = self.db.scalar(
-                select(ChatSession).where(ChatSession.id == session_id)
-            )
+            existing = self.db.scalar(select(ChatSession).where(ChatSession.id == session_id))
             if existing:
-                return existing
+                if existing.user_id is None or existing.user_id == user_id:
+                    return existing
 
         # Create new session
         title = first_message[:60].strip() if first_message else "Tư vấn bất động sản"
@@ -223,7 +223,7 @@ class ChatbotService:
             "accumulated_criteria": criteria.model_dump(),
             "listings_count": len(listings),
             "is_clarification": is_clarification,
-            "listing_ids": [l.id for l in listings],
+            "listing_ids": [lst.id for lst in listings],
         }
 
         assistant_msg = ChatMessage(
@@ -268,7 +268,18 @@ class ChatbotService:
             for s in sessions
         ]
 
-    def get_session_history(self, session_id: str, user_id: Optional[int] = None) -> List[ChatMessageResponse]:
+    def get_session_history(
+        self, session_id: str, user_id: Optional[int] = None
+    ) -> List[ChatMessageResponse]:
+        session = self.db.scalar(select(ChatSession).where(ChatSession.id == session_id))
+        if not session:
+            return []
+
+        # BOLA / IDOR protection:
+        # If session belongs to a registered user, only that user may view history
+        if session.user_id is not None and session.user_id != user_id:
+            return []
+
         messages = list(
             self.db.scalars(
                 select(ChatMessage)
@@ -296,18 +307,28 @@ class ChatbotService:
                     listings=[],  # Historical messages contain text summary
                     suggestions=[],
                     extracted_criteria=criteria,
-                    is_clarification=m.structured_data.get("is_clarification", False) if m.structured_data else False,
+                    is_clarification=m.structured_data.get("is_clarification", False)
+                    if m.structured_data
+                    else False,
                 )
             )
         return responses
 
     def delete_session(self, session_id: str, user_id: Optional[int] = None) -> bool:
-        stmt = select(ChatSession).where(ChatSession.id == session_id)
-        if user_id:
-            stmt = stmt.where(ChatSession.user_id == user_id)
-        session = self.db.scalar(stmt)
-        if session:
-            self.db.delete(session)
-            self.db.commit()
-            return True
-        return False
+        session = self.db.scalar(select(ChatSession).where(ChatSession.id == session_id))
+        if not session:
+            return False
+
+        # BOLA / IDOR protection:
+        # If session belongs to a registered user, only that user may delete it.
+        # Anonymous users (user_id is None) cannot delete registered user sessions.
+        if session.user_id is not None and session.user_id != user_id:
+            return False
+
+        # If session is anonymous (user_id is None), logged in users cannot delete it
+        if session.user_id is None and user_id is not None:
+            return False
+
+        self.db.delete(session)
+        self.db.commit()
+        return True

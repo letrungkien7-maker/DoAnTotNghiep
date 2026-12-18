@@ -9,6 +9,7 @@ ModelType = TypeVar("ModelType", bound=Base)
 
 class BaseRepository(Generic[ModelType]):
     """Generic repository providing baseline CRUD operations."""
+
     def __init__(self, model: Type[ModelType], db: Session):
         self.model = model
         self.db = db

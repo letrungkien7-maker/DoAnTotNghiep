@@ -25,10 +25,14 @@ Write-Host "==========================================================" -Foregro
 $dockerRunning = docker ps --format "{{.Names}}" | Select-String "^$DbContainer$"
 if ($dockerRunning) {
     Write-Host "Executing pg_dump via docker container [$DbContainer]..." -ForegroundColor Green
-    docker exec -t $DbContainer pg_dump -U $DbUser -d $DbName --clean --if-exists | Out-File -FilePath $backupFile -Encoding utf8
+    cmd /c "docker exec -i $DbContainer pg_dump -U $DbUser -d $DbName --clean --if-exists > ""$backupFile"""
 } else {
     Write-Host "Executing local pg_dump..." -ForegroundColor Yellow
-    pg_dump -U $DbUser -d $DbName --clean --if-exists | Out-File -FilePath $backupFile -Encoding utf8
+    cmd /c "pg_dump -U $DbUser -d $DbName --clean --if-exists > ""$backupFile"""
+}
+
+if ($LASTEXITCODE -ne 0) {
+    throw "Database backup failed with exit code $LASTEXITCODE"
 }
 
 $fileItem = Get-Item $backupFile

@@ -17,18 +17,13 @@ router = APIRouter()
     response_model=ResponseBase[UserResponse],
     status_code=status.HTTP_201_CREATED,
     summary="Đăng ký tài khoản người dùng mới",
-    description="Tạo tài khoản mới. Quyền hạn mặc định luôn là USER. Không thể tự cấp quyền Admin qua API."
+    description="Tạo tài khoản mới. Quyền hạn mặc định luôn là USER. Không thể tự cấp quyền Admin qua API.",
 )
-def register(
-    req: RegisterRequest,
-    db: Session = Depends(get_db)
-) -> ResponseBase[UserResponse]:
+def register(req: RegisterRequest, db: Session = Depends(get_db)) -> ResponseBase[UserResponse]:
     auth_service = AuthService(db)
     user = auth_service.register(req)
     return ResponseBase[UserResponse](
-        success=True,
-        data=UserResponse.model_validate(user),
-        message="Đăng ký tài khoản thành công"
+        success=True, data=UserResponse.model_validate(user), message="Đăng ký tài khoản thành công"
     )
 
 
@@ -37,12 +32,10 @@ def register(
     response_model=ResponseBase[TokenResponse],
     status_code=status.HTTP_200_OK,
     summary="Đăng nhập tài khoản & Nhận JWT Token",
-    description="Xác thực thông tin email và mật khẩu, trả về Bearer JWT token có thời hạn."
+    description="Xác thực thông tin email và mật khẩu, trả về Bearer JWT token có thời hạn.",
 )
 def login(
-    req: LoginRequest,
-    request: Request,
-    db: Session = Depends(get_db)
+    req: LoginRequest, request: Request, db: Session = Depends(get_db)
 ) -> ResponseBase[TokenResponse]:
     # Apply brute-force rate limiter
     login_rate_limiter.check(request)
@@ -50,9 +43,7 @@ def login(
     auth_service = AuthService(db)
     token_response = auth_service.authenticate(req)
     return ResponseBase[TokenResponse](
-        success=True,
-        data=token_response,
-        message="Đăng nhập thành công"
+        success=True, data=token_response, message="Đăng nhập thành công"
     )
 
 
@@ -61,13 +52,9 @@ def login(
     response_model=ResponseBase[dict],
     status_code=status.HTTP_200_OK,
     summary="Đăng xuất tài khoản",
-    description="Xác thực token hiện tại và xác nhận kết thúc phiên đăng nhập."
+    description="Xác thực token hiện tại và xác nhận kết thúc phiên đăng nhập.",
 )
-def logout(
-    current_user: User = Depends(get_current_active_user)
-) -> ResponseBase[dict]:
+def logout(current_user: User = Depends(get_current_active_user)) -> ResponseBase[dict]:
     return ResponseBase[dict](
-        success=True,
-        data={"user_id": current_user.id},
-        message="Đăng xuất thành công"
+        success=True, data={"user_id": current_user.id}, message="Đăng xuất thành công"
     )

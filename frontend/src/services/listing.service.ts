@@ -39,8 +39,13 @@ export const listingService = {
   },
 
   async getMyListings(): Promise<ListingCard[]> {
-    const res = await apiClient.get<ApiResponse<ListingCard[]>>('/listings/my/all');
-    return res.data.data;
+    const res = await apiClient.get<ApiResponse<PaginatedData<ListingCard> | ListingCard[]>>('/listings/my/all');
+    const data = res.data.data;
+    if (Array.isArray(data)) return data;
+    if (data && Array.isArray((data as PaginatedData<ListingCard>).items)) {
+      return (data as PaginatedData<ListingCard>).items;
+    }
+    return [];
   },
 
   async toggleVisibility(id: number, isHidden: boolean): Promise<void> {
@@ -49,5 +54,20 @@ export const listingService = {
 
   async renewListing(id: number): Promise<void> {
     await apiClient.post(`/listings/${id}/renew`);
+  },
+
+  async uploadImage(file: File): Promise<{ image_url: string; public_id: string }> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await apiClient.post<ApiResponse<{ image_url: string; public_id: string }>>(
+      '/listings/upload-image',
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      }
+    );
+    return res.data.data;
   },
 };

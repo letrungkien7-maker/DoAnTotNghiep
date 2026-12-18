@@ -20,6 +20,25 @@ services:
     networks:
       - bds_network
 
+  migration:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: bds_migration
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      POSTGRES_SERVER: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_password}
+      POSTGRES_DB: ${POSTGRES_DB:-real_estate_db}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - bds_network
+
   backend:
     build:
       context: ./backend
@@ -31,7 +50,7 @@ services:
       DEBUG: "false"
       HOST: "0.0.0.0"
       PORT: "8000"
-      SECRET_KEY: ${SECRET_KEY:-bds_production_super_secret_jwt_key_2026_xyz}
+      SECRET_KEY: ${SECRET_KEY:-}
       POSTGRES_SERVER: postgres
       POSTGRES_PORT: 5432
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -45,9 +64,13 @@ services:
       CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
     ports:
       - "8000:8000"
+    volumes:
+      - ./uploads:/app/uploads
     depends_on:
       postgres:
         condition: service_healthy
+      migration:
+        condition: service_completed_successfully
     networks:
       - bds_network
 

@@ -54,8 +54,8 @@ export const SearchPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    fetchListings(currentParams);
-  }, [searchParams, fetchListings]);
+    fetchListings(parseParamsFromUrl());
+  }, [parseParamsFromUrl, fetchListings]);
 
   const handleFilterChange = (newParams: ListingSearchParams) => {
     const nextUrlParams = new URLSearchParams();

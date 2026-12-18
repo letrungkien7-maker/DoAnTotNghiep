@@ -25,19 +25,29 @@ class ListingImageCreate(BaseModel):
     def validate_image_extension(cls, v: str) -> str:
         clean = v.lower().split("?")[0]
         valid_exts = (".jpg", ".jpeg", ".png", ".webp")
-        if not any(clean.endswith(ext) for ext in valid_exts) and "cloudinary.com" not in clean and "images" not in clean:
+        if (
+            not any(clean.endswith(ext) for ext in valid_exts)
+            and "cloudinary.com" not in clean
+            and "images" not in clean
+        ):
             raise ValueError("Định dạng ảnh không hợp lệ. Chỉ chấp nhận JPG, JPEG, PNG, WEBP.")
         return v
 
 
 class ListingCreate(BaseModel):
-    title: str = Field(..., min_length=20, max_length=200, description="Tiêu đề tin từ 20 đến 200 ký tự")
-    description: str = Field(..., min_length=50, max_length=3000, description="Mô tả chi tiết từ 50 đến 3000 ký tự")
+    title: str = Field(
+        ..., min_length=20, max_length=200, description="Tiêu đề tin từ 20 đến 200 ký tự"
+    )
+    description: str = Field(
+        ..., min_length=50, max_length=3000, description="Mô tả chi tiết từ 50 đến 3000 ký tự"
+    )
     category_id: int = Field(..., description="ID danh mục BĐS")
     transaction_type: Literal["SALE", "RENT"] = Field("SALE", description="Bán hoặc Cho thuê")
 
     price: float = Field(..., gt=0, description="Mức giá niêm yết (phải lớn hơn 0)")
-    price_unit: str = Field("TOTAL", description="Đơn vị tính: TOTAL (tổng giá), MONTH (thuê/tháng)")
+    price_unit: str = Field(
+        "TOTAL", description="Đơn vị tính: TOTAL (tổng giá), MONTH (thuê/tháng)"
+    )
     area: float = Field(..., gt=0, description="Diện tích tính bằng m² (phải lớn hơn 0)")
 
     bedrooms: Optional[int] = Field(None, ge=0)
@@ -90,7 +100,9 @@ class ListingUpdate(BaseModel):
 
     features: Optional[List[str]] = None
     images: Optional[List[ListingImageCreate]] = None
-    submit_for_approval: bool = Field(False, description="True nếu muốn nộp duyệt lại tin từ DRAFT hoặc REJECTED")
+    submit_for_approval: bool = Field(
+        False, description="True nếu muốn nộp duyệt lại tin từ DRAFT hoặc REJECTED"
+    )
 
     @model_validator(mode="after")
     def validate_resubmission(self) -> "ListingUpdate":
@@ -172,8 +184,12 @@ class ListingDetailResponse(BaseModel):
 
 
 class ListingModerateRequest(BaseModel):
-    action: Literal["APPROVE", "REJECT"] = Field(..., description="Quyết định duyệt hoặc từ chối tin")
-    rejection_reason: Optional[str] = Field(None, max_length=500, description="Lý do từ chối nếu action là REJECT")
+    action: Literal["APPROVE", "REJECT"] = Field(
+        ..., description="Quyết định duyệt hoặc từ chối tin"
+    )
+    rejection_reason: Optional[str] = Field(
+        None, max_length=500, description="Lý do từ chối nếu action là REJECT"
+    )
 
     @model_validator(mode="after")
     def validate_rejection_reason(self) -> "ListingModerateRequest":
@@ -185,3 +201,8 @@ class ListingModerateRequest(BaseModel):
 
 class ListingVisibilityUpdate(BaseModel):
     is_hidden: bool = Field(..., description="Ẩn (True) hoặc Hiển thị lại (False) tin đăng")
+
+
+class ImageUploadResponse(BaseModel):
+    image_url: str
+    public_id: str

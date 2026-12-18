@@ -101,45 +101,94 @@ export const ChatbotWidget: React.FC = () => {
     setInput('');
     setIsLoading(true);
 
+    const botMsgId = `bot-${Date.now()}`;
+    let streamedText = '';
+
+    const botPlaceholder: DisplayMessage = {
+      id: botMsgId,
+      sender: 'bot',
+      text: '',
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+    setMessages((prev) => [...prev, botPlaceholder]);
+
     try {
-      const response: ChatMessageResponse = await chatbotService.sendMessage({
-        session_id: sessionId,
-        message: query,
-      });
-
-      if (response.session_id) {
-        setSessionId(response.session_id);
-        localStorage.setItem(SESSION_STORAGE_KEY, response.session_id);
-      }
-
-      if (response.extracted_criteria) {
-        setActiveCriteria((prev) => ({
-          ...prev,
-          ...response.extracted_criteria,
-        }));
-      }
-
-      const botMsg: DisplayMessage = {
-        id: `bot-${response.id || Date.now()}`,
-        sender: 'bot',
-        text: response.message_text,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        listings: response.listings || [],
-        suggestions: response.suggestions || [],
-        criteria: response.extracted_criteria,
-        isClarification: response.is_clarification,
-      };
-
-      setMessages((prev) => [...prev, botMsg]);
+      await chatbotService.sendMessageStream(
+        { session_id: sessionId, message: query },
+        (token) => {
+          streamedText += token;
+          setMessages((prev) =>
+            prev.map((m) => (m.id === botMsgId ? { ...m, text: streamedText } : m))
+          );
+        },
+        (response: ChatMessageResponse) => {
+          if (response.session_id) {
+            setSessionId(response.session_id);
+            localStorage.setItem(SESSION_STORAGE_KEY, response.session_id);
+          }
+          if (response.extracted_criteria) {
+            setActiveCriteria((prev) => ({
+              ...prev,
+              ...response.extracted_criteria,
+            }));
+          }
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === botMsgId
+                ? {
+                    ...m,
+                    text: response.message_text,
+                    listings: response.listings || [],
+                    suggestions: response.suggestions || [],
+                    criteria: response.extracted_criteria,
+                    isClarification: response.is_clarification,
+                  }
+                : m
+            )
+          );
+        },
+        async () => {
+          const fallbackResp = await chatbotService.sendMessage({
+            session_id: sessionId,
+            message: query,
+          });
+          if (fallbackResp.session_id) {
+            setSessionId(fallbackResp.session_id);
+            localStorage.setItem(SESSION_STORAGE_KEY, fallbackResp.session_id);
+          }
+          if (fallbackResp.extracted_criteria) {
+            setActiveCriteria((prev) => ({
+              ...prev,
+              ...fallbackResp.extracted_criteria,
+            }));
+          }
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === botMsgId
+                ? {
+                    ...m,
+                    text: fallbackResp.message_text,
+                    listings: fallbackResp.listings || [],
+                    suggestions: fallbackResp.suggestions || [],
+                    criteria: fallbackResp.extracted_criteria,
+                    isClarification: fallbackResp.is_clarification,
+                  }
+                : m
+            )
+          );
+        }
+      );
     } catch {
-      const errorMsg: DisplayMessage = {
-        id: `error-${Date.now()}`,
-        sender: 'bot',
-        text: 'Xin lỗi, hiện tại tôi gặp gián đoạn khi kết nối với máy chủ AI. Bạn vui lòng thử lại sau giây lát hoặc sử dụng trang Tìm kiếm.',
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        suggestions: ['Thử lại', 'Đi tới trang Tìm kiếm'],
-      };
-      setMessages((prev) => [...prev, errorMsg]);
+      setMessages((prev) => [
+        ...prev.filter((m) => m.id !== botMsgId),
+        {
+          id: `error-${Date.now()}`,
+          sender: 'bot',
+          text: 'Xin lỗi, hiện tại tôi gặp gián đoạn khi kết nối với máy chủ AI. Bạn vui lòng thử lại sau giây lát hoặc sử dụng trang Tìm kiếm.',
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          suggestions: ['Thử lại', 'Đi tới trang Tìm kiếm'],
+        },
+      ]);
     } finally {
       setIsLoading(false);
     }

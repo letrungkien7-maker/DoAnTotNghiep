@@ -2,8 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Building2,
-  Plus,
-  Trash2,
   Image as ImageIcon,
   AlertCircle,
   Loader2,
@@ -11,6 +9,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Category, ListingCreatePayload, ListingImage, TransactionType } from '@/types';
+import { ImageUploadField } from '@/components/listings/ImageUploadField';
 import { categoryService } from '@/services/category.service';
 import { listingService } from '@/services/listing.service';
 import { getErrorMessage } from '@/services/api';
@@ -49,7 +48,6 @@ export const PostListingPage: React.FC = () => {
 
   // Images
   const [images, setImages] = useState<ListingImage[]>([]);
-  const [imageUrlInput, setImageUrlInput] = useState('');
 
   useEffect(() => {
     categoryService.getCategories().then((data) => {
@@ -67,35 +65,6 @@ export const PostListingPage: React.FC = () => {
 
   const handleRemoveFeature = (feat: string) => {
     setFeatures(features.filter((f) => f !== feat));
-  };
-
-  const handleAddImage = () => {
-    if (!imageUrlInput.trim()) return;
-    const newImg: ListingImage = {
-      image_url: imageUrlInput.trim(),
-      public_id: `img_${Date.now()}`,
-      is_thumbnail: images.length === 0,
-      display_order: images.length,
-    };
-    setImages([...images, newImg]);
-    setImageUrlInput('');
-  };
-
-  const handleRemoveImage = (index: number) => {
-    const updated = images.filter((_, i) => i !== index);
-    if (updated.length > 0 && !updated.some((img) => img.is_thumbnail)) {
-      updated[0].is_thumbnail = true;
-    }
-    setImages(updated);
-  };
-
-  const handleSetThumbnail = (index: number) => {
-    setImages(
-      images.map((img, i) => ({
-        ...img,
-        is_thumbnail: i === index,
-      }))
-    );
   };
 
   // Quick fill demo sample images
@@ -518,71 +487,7 @@ export const PostListingPage: React.FC = () => {
             </button>
           </div>
 
-          <div className="flex gap-2">
-            <input
-              type="url"
-              value={imageUrlInput}
-              onChange={(e) => setImageUrlInput(e.target.value)}
-              placeholder="Nhập liên kết hình ảnh trực tuyến (https://...)..."
-              className="flex-1 px-3 py-2 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
-            />
-            <button
-              type="button"
-              onClick={handleAddImage}
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl flex items-center space-x-1"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Thêm ảnh</span>
-            </button>
-          </div>
-
-          {images.length === 0 ? (
-            <div className="p-8 text-center bg-gray-50 border-2 border-dashed border-gray-200 rounded-2xl">
-              <ImageIcon className="w-8 h-8 text-gray-400 mx-auto mb-2" />
-              <p className="text-gray-500 font-medium">Chưa có hình ảnh nào được thêm.</p>
-              <p className="text-[11px] text-gray-400 mt-1">
-                Lưu ý: Để nộp duyệt chính thức, tin đăng cần tối thiểu 3 ảnh.
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              {images.map((img, idx) => (
-                <div
-                  key={idx}
-                  className={`relative rounded-xl overflow-hidden border-2 aspect-[4/3] group ${
-                    img.is_thumbnail ? 'border-blue-600 ring-2 ring-blue-200' : 'border-gray-200'
-                  }`}
-                >
-                  <img src={img.image_url} alt="Preview" className="w-full h-full object-cover" />
-                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center space-x-2">
-                    {!img.is_thumbnail && (
-                      <button
-                        type="button"
-                        onClick={() => handleSetThumbnail(idx)}
-                        className="p-1.5 bg-blue-600 text-white rounded-lg text-[10px] font-bold"
-                        title="Đặt làm ảnh đại diện"
-                      >
-                        Đặt đại diện
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveImage(idx)}
-                      className="p-1.5 bg-red-600 text-white rounded-lg"
-                      title="Xóa ảnh"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                  {img.is_thumbnail && (
-                    <span className="absolute bottom-1 left-1 px-1.5 py-0.5 bg-blue-600 text-white text-[9px] font-bold rounded">
-                      Ảnh đại diện
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
+<ImageUploadField images={images} onChange={setImages} maxImages={10} />
         </div>
 
         {/* Action Buttons: Save Draft vs Submit for Review */}

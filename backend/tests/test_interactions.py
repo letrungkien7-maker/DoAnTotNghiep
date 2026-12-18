@@ -7,7 +7,10 @@ from app.models.user import User
 # 1. FAVORITES TESTS
 # =====================================================================
 
-def test_toggle_favorite_lifecycle(client: TestClient, approved_listing: Listing, user2_token_headers: dict):
+
+def test_toggle_favorite_lifecycle(
+    client: TestClient, approved_listing: Listing, user2_token_headers: dict
+):
     """User can add listing to favorites, and toggle off to remove."""
     # 1. First toggle -> Adds to favorite
     res1 = client.post(f"/api/v1/favorites/{approved_listing.id}", headers=user2_token_headers)
@@ -46,6 +49,7 @@ def test_toggle_favorite_nonexistent_listing(client: TestClient, user2_token_hea
 # 2. INQUIRIES & LEAD GENERATION TESTS
 # =====================================================================
 
+
 def test_send_inquiry_as_guest(client: TestClient, approved_listing: Listing):
     """Guest visitor can submit inquiry with contact details."""
     payload = {
@@ -53,7 +57,7 @@ def test_send_inquiry_as_guest(client: TestClient, approved_listing: Listing):
         "sender_name": "Khách Vãng Lai",
         "sender_phone": "0988112233",
         "sender_email": "guest@test.com",
-        "message": "Tôi muốn đến xem trực tiếp căn hộ này vào sáng thứ Bảy."
+        "message": "Tôi muốn đến xem trực tiếp căn hộ này vào sáng thứ Bảy.",
     }
     response = client.post("/api/v1/inquiries", json=payload)
     assert response.status_code == 201
@@ -63,13 +67,15 @@ def test_send_inquiry_as_guest(client: TestClient, approved_listing: Listing):
     assert data["status"] == "NEW"
 
 
-def test_send_inquiry_as_logged_in_user(client: TestClient, approved_listing: Listing, user2_token_headers: dict, test_user_2: User):
+def test_send_inquiry_as_logged_in_user(
+    client: TestClient, approved_listing: Listing, user2_token_headers: dict, test_user_2: User
+):
     """Logged in user submitting inquiry has seeker_id bound automatically."""
     payload = {
         "listing_id": approved_listing.id,
         "sender_name": "Người Mua Có Tài Khoản",
         "sender_phone": "0933778899",
-        "message": "Tôi muốn trao đổi thêm về mức giá và phương thức thanh toán."
+        "message": "Tôi muốn trao đổi thêm về mức giá và phương thức thanh toán.",
     }
     response = client.post("/api/v1/inquiries", json=payload, headers=user2_token_headers)
     assert response.status_code == 201
@@ -77,13 +83,15 @@ def test_send_inquiry_as_logged_in_user(client: TestClient, approved_listing: Li
     assert data["seeker_id"] == test_user_2.id
 
 
-def test_send_inquiry_to_own_listing_blocked(client: TestClient, approved_listing: Listing, user_token_headers: dict):
+def test_send_inquiry_to_own_listing_blocked(
+    client: TestClient, approved_listing: Listing, user_token_headers: dict
+):
     """Seller attempting to send inquiry to their own listing is rejected with 400."""
     payload = {
         "listing_id": approved_listing.id,  # Owned by test_user
         "sender_name": "Chính Chủ Tự Gửi",
         "sender_phone": "0911223344",
-        "message": "Tin nhắn tự gửi cho chính mình không được phép."
+        "message": "Tin nhắn tự gửi cho chính mình không được phép.",
     }
     response = client.post("/api/v1/inquiries", json=payload, headers=user_token_headers)
     assert response.status_code == 400
@@ -94,16 +102,19 @@ def test_seller_manage_inquiries_lifecycle(
     client: TestClient,
     approved_listing: Listing,
     user_token_headers: dict,
-    user2_token_headers: dict
+    user2_token_headers: dict,
 ):
     """Test full inquiry management: Buyer sends -> Seller views -> Seller marks CONTACTED."""
     # 1. Buyer sends inquiry
-    create_res = client.post("/api/v1/inquiries", json={
-        "listing_id": approved_listing.id,
-        "sender_name": "Nguyễn Người Mua",
-        "sender_phone": "0944556677",
-        "message": "Căn này còn không bạn? Tôi muốn liên hệ xem nhà."
-    })
+    create_res = client.post(
+        "/api/v1/inquiries",
+        json={
+            "listing_id": approved_listing.id,
+            "sender_name": "Nguyễn Người Mua",
+            "sender_phone": "0944556677",
+            "message": "Căn này còn không bạn? Tôi muốn liên hệ xem nhà.",
+        },
+    )
     inquiry_id = create_res.json()["data"]["id"]
 
     # 2. Seller checks received inquiries
@@ -116,7 +127,7 @@ def test_seller_manage_inquiries_lifecycle(
     stranger_res = client.patch(
         f"/api/v1/inquiries/{inquiry_id}/status",
         json={"status": "CONTACTED"},
-        headers=user2_token_headers
+        headers=user2_token_headers,
     )
     assert stranger_res.status_code == 403
 
@@ -124,7 +135,7 @@ def test_seller_manage_inquiries_lifecycle(
     update_res = client.patch(
         f"/api/v1/inquiries/{inquiry_id}/status",
         json={"status": "CONTACTED"},
-        headers=user_token_headers
+        headers=user_token_headers,
     )
     assert update_res.status_code == 200
     assert update_res.json()["data"]["status"] == "CONTACTED"

@@ -15,7 +15,9 @@ class InquiryCreate(BaseModel):
     sender_name: str = Field(..., min_length=2, max_length=100, description="Họ và tên người gửi")
     sender_phone: str = Field(..., min_length=9, max_length=15, description="Số điện thoại liên hệ")
     sender_email: Optional[EmailStr] = Field(None, description="Email nhận phản hồi")
-    message: str = Field(..., min_length=10, max_length=1000, description="Nội dung lời nhắn tư vấn")
+    message: str = Field(
+        ..., min_length=10, max_length=1000, description="Nội dung lời nhắn tư vấn"
+    )
 
 
 class InquiryResponse(BaseModel):

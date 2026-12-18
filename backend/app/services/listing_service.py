@@ -44,7 +44,7 @@ def to_listing_card(listing: Listing) -> ListingCardResponse:
         status=listing.status,
         view_count=listing.view_count,
         published_at=listing.published_at,
-        created_at=listing.created_at
+        created_at=listing.created_at,
     )
 
 
@@ -84,7 +84,7 @@ class ListingService:
             ward=req.ward.strip() if req.ward else None,
             latitude=req.latitude,
             longitude=req.longitude,
-            status=initial_status
+            status=initial_status,
         )
         self.db.add(listing)
         self.db.flush()
@@ -102,7 +102,7 @@ class ListingService:
                 image_url=img_in.image_url.strip(),
                 public_id=img_in.public_id.strip(),
                 is_thumbnail=img_in.is_thumbnail or (idx == 0),
-                display_order=img_in.display_order or idx
+                display_order=img_in.display_order or idx,
             )
             self.db.add(img_obj)
 
@@ -110,11 +110,7 @@ class ListingService:
         return self.get_detail(listing.id, current_user_id=user_id, session_id="owner")
 
     def update_listing(
-        self,
-        listing_id: int,
-        user_id: int,
-        is_admin: bool,
-        req: ListingUpdate
+        self, listing_id: int, user_id: int, is_admin: bool, req: ListingUpdate
     ) -> ListingDetailResponse:
         """Update listing. Ownership and status transition rules strictly enforced."""
         listing = self.repo.get_detail(listing_id)
@@ -131,7 +127,7 @@ class ListingService:
                 "Tin đăng đang chờ duyệt, không thể chỉnh sửa trực tiếp lúc này. "
                 "Vui lòng đợi quản trị viên duyệt hoặc từ chối.",
                 code="LISTING_LOCKED_PENDING",
-                status_code=400
+                status_code=400,
             )
 
         if req.category_id is not None:
@@ -177,19 +173,23 @@ class ListingService:
             listing.features.clear()
             for feat in req.features:
                 if feat.strip():
-                    listing.features.append(ListingFeature(listing_id=listing.id, feature_name=feat.strip()))
+                    listing.features.append(
+                        ListingFeature(listing_id=listing.id, feature_name=feat.strip())
+                    )
 
         # Update images if supplied
         if req.images is not None:
             listing.images.clear()
             for idx, img_in in enumerate(req.images):
-                listing.images.append(ListingImage(
-                    listing_id=listing.id,
-                    image_url=img_in.image_url.strip(),
-                    public_id=img_in.public_id.strip(),
-                    is_thumbnail=img_in.is_thumbnail or (idx == 0),
-                    display_order=img_in.display_order or idx
-                ))
+                listing.images.append(
+                    ListingImage(
+                        listing_id=listing.id,
+                        image_url=img_in.image_url.strip(),
+                        public_id=img_in.public_id.strip(),
+                        is_thumbnail=img_in.is_thumbnail or (idx == 0),
+                        display_order=img_in.display_order or idx,
+                    )
+                )
 
         # Check if re-submitting for approval from DRAFT or REJECTED
         if req.submit_for_approval:
@@ -197,7 +197,7 @@ class ListingService:
                 raise AppException(
                     "Nộp duyệt yêu cầu tối thiểu 3 hình ảnh.",
                     code="INSUFFICIENT_IMAGES",
-                    status_code=422
+                    status_code=422,
                 )
             listing.status = ListingStatus.PENDING_APPROVAL.value
             listing.rejection_reason = None
@@ -235,9 +235,15 @@ class ListingService:
             # If expired while hidden, don't allow unhiding without renewal
             now = datetime.now(timezone.utc)
             if listing.expired_at:
-                exp = listing.expired_at if listing.expired_at.tzinfo else listing.expired_at.replace(tzinfo=timezone.utc)
+                exp = (
+                    listing.expired_at
+                    if listing.expired_at.tzinfo
+                    else listing.expired_at.replace(tzinfo=timezone.utc)
+                )
                 if exp <= now:
-                    raise AppException("Tin đăng đã hết hạn, vui lòng gia hạn trước khi hiển thị lại")
+                    raise AppException(
+                        "Tin đăng đã hết hạn, vui lòng gia hạn trước khi hiển thị lại"
+                    )
             listing.status = ListingStatus.APPROVED.value
             self.db.commit()
             return "Đã hiển thị lại tin đăng trên sàn tìm kiếm"
@@ -258,10 +264,7 @@ class ListingService:
         return self.get_detail(listing.id, current_user_id=user_id, session_id="owner")
 
     def moderate_listing(
-        self,
-        listing_id: int,
-        action: str,
-        rejection_reason: Optional[str] = None
+        self, listing_id: int, action: str, rejection_reason: Optional[str] = None
     ) -> ListingDetailResponse:
         """Admin moderates a pending listing."""
         listing = self.repo.get_detail(listing_id)
@@ -278,16 +281,19 @@ class ListingService:
             listing.status = ListingStatus.REJECTED.value
             listing.rejection_reason = rejection_reason
         else:
-            raise AppException("Hành động duyệt không hợp lệ", code="INVALID_ACTION", status_code=400)
+            raise AppException(
+                "Hành động duyệt không hợp lệ", code="INVALID_ACTION", status_code=400
+            )
 
         self.db.commit()
-        return self.get_detail(listing.id, current_user_id=None, session_id="admin")
+        return self.get_detail(listing.id, current_user_id=None, session_id="admin", is_admin=True)
 
     def get_detail(
         self,
         listing_id: int,
         current_user_id: Optional[int] = None,
-        session_id: str = "guest"
+        session_id: str = "guest",
+        is_admin: bool = False,
     ) -> ListingDetailResponse:
         """Fetch listing detail, log view history, increment views, and mask seller phone for guests."""
         listing = self.repo.get_detail(listing_id)
@@ -296,19 +302,16 @@ class ListingService:
 
         # Visibility rule:
         # If not APPROVED, only the owner or an admin can view it
+        is_owner = current_user_id is not None and current_user_id == listing.user_id
         if listing.status != ListingStatus.APPROVED.value:
-            is_owner = (current_user_id is not None and current_user_id == listing.user_id)
-            is_admin = (session_id == "admin")
             if not (is_owner or is_admin):
                 raise NotFoundException("Tin đăng không tồn tại hoặc chưa được phê duyệt công khai")
 
         # Record view history and increment view_count
-        if session_id not in ["owner", "admin"]:
+        if not (is_owner or is_admin):
             self.repo.increment_view_count(listing.id)
             self.interaction_repo.log_view(
-                listing_id=listing.id,
-                user_id=current_user_id,
-                session_id=session_id
+                listing_id=listing.id, user_id=current_user_id, session_id=session_id
             )
 
         # Mask phone number for guest visitors (BR-05)
@@ -360,7 +363,7 @@ class ListingService:
             owner_name=listing.owner.full_name if listing.owner else "Chủ tin",
             owner_phone=display_phone,
             owner_avatar=listing.owner.avatar_url if listing.owner else None,
-            is_favorite=is_fav
+            is_favorite=is_fav,
         )
 
     def search_public(
@@ -376,7 +379,7 @@ class ListingService:
         district: Optional[str],
         bedrooms: Optional[int],
         sort_by: str,
-        pagination: PaginationParams
+        pagination: PaginationParams,
     ) -> PaginatedResponse[ListingCardResponse]:
         items, total = self.repo.search_public(
             keyword=keyword,
@@ -391,7 +394,7 @@ class ListingService:
             bedrooms=bedrooms,
             sort_by=sort_by,
             offset=pagination.offset,
-            limit=pagination.size
+            limit=pagination.size,
         )
         total_pages = (total + pagination.size - 1) // pagination.size if total > 0 else 0
         return PaginatedResponse[ListingCardResponse](
@@ -399,20 +402,14 @@ class ListingService:
             total=total,
             page=pagination.page,
             size=pagination.size,
-            total_pages=total_pages
+            total_pages=total_pages,
         )
 
     def get_my_listings(
-        self,
-        user_id: int,
-        status: Optional[str],
-        pagination: PaginationParams
+        self, user_id: int, status: Optional[str], pagination: PaginationParams
     ) -> PaginatedResponse[ListingCardResponse]:
         items, total = self.repo.get_my_listings(
-            user_id=user_id,
-            status=status,
-            offset=pagination.offset,
-            limit=pagination.size
+            user_id=user_id, status=status, offset=pagination.offset, limit=pagination.size
         )
         total_pages = (total + pagination.size - 1) // pagination.size if total > 0 else 0
         return PaginatedResponse[ListingCardResponse](
@@ -420,16 +417,14 @@ class ListingService:
             total=total,
             page=pagination.page,
             size=pagination.size,
-            total_pages=total_pages
+            total_pages=total_pages,
         )
 
     def get_pending_listings(
-        self,
-        pagination: PaginationParams
+        self, pagination: PaginationParams
     ) -> PaginatedResponse[ListingCardResponse]:
         items, total = self.repo.get_pending_listings(
-            offset=pagination.offset,
-            limit=pagination.size
+            offset=pagination.offset, limit=pagination.size
         )
         total_pages = (total + pagination.size - 1) // pagination.size if total > 0 else 0
         return PaginatedResponse[ListingCardResponse](
@@ -437,5 +432,5 @@ class ListingService:
             total=total,
             page=pagination.page,
             size=pagination.size,
-            total_pages=total_pages
+            total_pages=total_pages,
         )

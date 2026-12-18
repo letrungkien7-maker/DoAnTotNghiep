@@ -35,10 +35,7 @@ def test_get_profile_success(client: TestClient, test_user: User, user_token_hea
 
 def test_update_profile_success(client: TestClient, user_token_headers: dict):
     """User can update their own profile details."""
-    payload = {
-        "full_name": "Nguyễn Văn Đã Cập Nhật",
-        "phone_number": "0988776655"
-    }
+    payload = {"full_name": "Nguyễn Văn Đã Cập Nhật", "phone_number": "0988776655"}
     response = client.put("/api/v1/users/me", json=payload, headers=user_token_headers)
     assert response.status_code == 200
     data = response.json()
@@ -69,17 +66,14 @@ def test_admin_list_users_as_admin(client: TestClient, admin_token_headers: dict
 
 
 def test_admin_toggle_user_status(
-    client: TestClient,
-    test_user: User,
-    admin_token_headers: dict,
-    user_token_headers: dict
+    client: TestClient, test_user: User, admin_token_headers: dict, user_token_headers: dict
 ):
     """Admin can lock and unlock a user, while regular user cannot."""
     # 1. Regular user tries to lock -> 403 Forbidden
     resp_forbidden = client.patch(
         f"/api/v1/users/{test_user.id}/status",
         json={"is_active": False},
-        headers=user_token_headers
+        headers=user_token_headers,
     )
     assert resp_forbidden.status_code == 403
 
@@ -87,7 +81,7 @@ def test_admin_toggle_user_status(
     resp_lock = client.patch(
         f"/api/v1/users/{test_user.id}/status",
         json={"is_active": False},
-        headers=admin_token_headers
+        headers=admin_token_headers,
     )
     assert resp_lock.status_code == 200
     assert resp_lock.json()["data"]["is_active"] is False

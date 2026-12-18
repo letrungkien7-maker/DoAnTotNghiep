@@ -17,9 +17,7 @@ def test_database_models_relationships(db_session: Session, test_user: User):
     """Test creating Category, Listing, ListingImage, and verifying ORM relationships."""
     # 1. Create Category
     cat = Category(
-        name="Căn hộ chung cư",
-        slug="can-ho-chung-cu",
-        description="Chung cư thương mại"
+        name="Căn hộ chung cư", slug="can-ho-chung-cu", description="Chung cư thương mại"
     )
     db_session.add(cat)
     db_session.commit()
@@ -39,7 +37,7 @@ def test_database_models_relationships(db_session: Session, test_user: User):
         bathrooms=2,
         address_text="Số 1 Đại lộ Thăng Long",
         province="Hà Nội",
-        district="Nam Từ Liêm"
+        district="Nam Từ Liêm",
     )
     db_session.add(listing)
     db_session.commit()
@@ -51,7 +49,7 @@ def test_database_models_relationships(db_session: Session, test_user: User):
         image_url="https://res.cloudinary.com/demo/image/upload/sample.jpg",
         public_id="sample_public_id",
         is_thumbnail=True,
-        display_order=0
+        display_order=0,
     )
     db_session.add(img)
     db_session.commit()
@@ -62,7 +60,7 @@ def test_database_models_relationships(db_session: Session, test_user: User):
         seeker_id=test_user.id,
         sender_name="Khách Mua Nhà",
         sender_phone="0911223344",
-        message="Tôi muốn đặt lịch xem nhà vào cuối tuần"
+        message="Tôi muốn đặt lịch xem nhà vào cuối tuần",
     )
     db_session.add(inquiry)
     db_session.commit()
@@ -90,7 +88,7 @@ def test_favorite_unique_constraint(db_session: Session, test_user: User):
         area=80.0,
         address_text="123 Cầu Giấy",
         province="Hà Nội",
-        district="Cầu Giấy"
+        district="Cầu Giấy",
     )
     db_session.add(listing)
     db_session.commit()

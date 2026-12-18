@@ -12,6 +12,8 @@ import {
   Flame,
   PlusCircle,
   MessageSquare,
+  RefreshCw,
+  AlertCircle,
 } from 'lucide-react';
 import { Category, ListingCard as ListingCardType } from '@/types';
 import { listingService } from '@/services/listing.service';
@@ -28,25 +30,44 @@ export const HomePage: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [featuredListings, setFeaturedListings] = useState<ListingCardType[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<boolean>(false);
+  const [retrying, setRetrying] = useState<boolean>(false);
   const [searchKeyword, setSearchKeyword] = useState<string>('');
   const [transactionType, setTransactionType] = useState<'SALE' | 'RENT'>('SALE');
 
-  useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      try {
-        const [catData, listingData] = await Promise.all([
-          categoryService.getCategories(),
-          listingService.searchListings({ size: 8, sort_by: 'newest' }),
-        ]);
-        setCategories(catData);
-        setFeaturedListings(listingData.items);
-      } catch {
-        // Fallback or error handled silently
-      } finally {
-        setLoading(false);
+  const fetchData = async (isManualRetry = false) => {
+    if (isManualRetry) setRetrying(true);
+    else setLoading(true);
+    setLoadError(false);
+
+    try {
+      const [catRes, listRes] = await Promise.allSettled([
+        categoryService.getCategories(),
+        listingService.searchListings({ size: 8, sort_by: 'newest' }),
+      ]);
+
+      let hasSuccess = false;
+      if (catRes.status === 'fulfilled') {
+        setCategories(catRes.value);
+        hasSuccess = true;
       }
-    };
+      if (listRes.status === 'fulfilled') {
+        setFeaturedListings(listRes.value.items);
+        hasSuccess = true;
+      }
+
+      if (!hasSuccess) {
+        setLoadError(true);
+      }
+    } catch {
+      setLoadError(true);
+    } finally {
+      setLoading(false);
+      setRetrying(false);
+    }
+  };
+
+  useEffect(() => {
     fetchData();
   }, []);
 
@@ -263,11 +284,38 @@ export const HomePage: React.FC = () => {
           </Link>
         </div>
 
+        {loadError && (
+          <div className="p-4 bg-amber-50/90 border border-amber-200 rounded-2xl text-center space-y-2 mb-6">
+            <div className="flex items-center justify-center space-x-2 text-amber-900 font-semibold text-sm">
+              <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0" />
+              <span>Máy chủ đám mây (Render Free Tier) có thể đang thức dậy sau thời gian chờ (Cold-Start ~30s).</span>
+            </div>
+            <p className="text-xs text-amber-700">Dữ liệu BĐS và danh mục chưa kịp phản hồi. Vui lòng bấm thử lại bên dưới.</p>
+            <button
+              onClick={() => fetchData(true)}
+              disabled={retrying}
+              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold inline-flex items-center space-x-1.5 transition-colors shadow-xs"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${retrying ? 'animate-spin' : ''}`} />
+              <span>{retrying ? 'Đang kết nối lại...' : 'Thử tải lại dữ liệu'}</span>
+            </button>
+          </div>
+        )}
+
         {loading ? (
           <LoadingSpinner message="Đang tải danh sách bất động sản..." />
         ) : featuredListings.length === 0 ? (
           <div className="text-center py-16 bg-white rounded-2xl border border-gray-200 shadow-xs">
             <p className="text-sm text-gray-500">Chưa có tin đăng nào khả dụng trên hệ thống.</p>
+            {loadError && (
+              <button
+                onClick={() => fetchData(true)}
+                className="mt-3 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold inline-flex items-center space-x-1"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Bấm vào đây để tải lại</span>
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
